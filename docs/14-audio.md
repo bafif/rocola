@@ -104,7 +104,9 @@ mpc status; mpc outputs              # estado de MPD
 
 Si no se escucha nada, en este orden:
 
-1. ¿Responde `pactl info`? Si no, PipeWire no levantó en la sesión.
+1. ¿Responde `pactl info`? Si no, PipeWire no levantó en la sesión. Si responde pero el único sink es
+   `auto_null`, no hay placa o se cayó WirePlumber (`systemctl --user status wireplumber`); necesita el
+   bus de sesión, que trae el paquete `dbus-user-session`.
 2. ¿El sink por defecto es el correcto? (`get-default-sink`). Cambialo y probá el sonido.
 3. ¿El mixer de hardware está en mute? `amixer -c N` y después `sset Master/Speaker/Headphone
    unmute 80%` (la sesión ya lo intenta al arrancar, por las dudas).

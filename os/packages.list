@@ -80,6 +80,7 @@ alsa-utils                 # amixer/alsactl: red de seguridad para desmutear el 
 pipewire                   # servidor de audio PipeWire
 pipewire-bin               # binarios/daemon de PipeWire (pw-cli, etc.; explícito por --no-install-recommends)
 pipewire-pulse             # capa de compatibilidad PulseAudio (MPD usa 'type "pulse"' contra esto)
+dbus-user-session          # bus de sesión (systemd --user): sin él WirePlumber se cae y no hay salida de audio
 wireplumber                # session manager de PipeWire (política de ruteo + sink por defecto)
 libspa-0.2-bluetooth       # plugin SPA de Bluetooth: expone parlantes/auriculares BT como sinks de PipeWire
 pipewire-alsa              # bridge ALSA -> PipeWire (apps ALSA-nativas rutean por PipeWire)

@@ -23,9 +23,11 @@ log() { echo "[rocola-audio-default] $*" >&2; }
 command -v pactl >/dev/null 2>&1 || { log "pactl no disponible; nada que hacer"; exit 0; }
 
 # Esperar a que PipeWire exponga sinks (recién levantado puede tardar un instante).
+# 'auto_null' es la salida ficticia que hay mientras no apareció ninguna placa: no cuenta,
+# porque elegirla dejaría la rocola muda aunque la placa llegue un segundo después.
 sinks=""
 for _ in $(seq 1 10); do
-    sinks="$(pactl list short sinks 2>/dev/null | awk '{print $2}')"
+    sinks="$(pactl list short sinks 2>/dev/null | awk '$2 != "auto_null" {print $2}')"
     [ -n "$sinks" ] && break
     sleep 0.5
 done
