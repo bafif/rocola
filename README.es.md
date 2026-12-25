@@ -15,14 +15,18 @@ decidís, un instalador guiado la copia al disco interno: desde ahí la PC arran
 controles de arcade y anda en un monitor moderno o de tubo. Suena por la salida analógica, HDMI, USB o parlantes
 Bluetooth, y habla español e inglés.
 
-<p align="center"><img src="docs/screenshots/ui-library.png" width="400" alt="La biblioteca: los artistas como
-tarjetas de papel en dos columnas, con códigos de A1 a A8, abajo de la marquesina ROCOLA y una fila de
-lámparas."> <img src="docs/screenshots/ui-nowplaying.png" width="400" alt="Reproduciendo: un disco de 45 a la
-izquierda y, a la derecha, el título, el artista, el álbum, lámparas para el avance y el volumen, y la canción
-que sigue."></p>
+<table align="center">
+<tr><td align="center"><img src="landing/video/ambar.webp" width="400" alt="La rocola con el tema Ámbar: se elige una canción en la biblioteca y empieza a sonar."><br><b>Ámbar</b> · Fines de los 40</td>
+<td align="center"><img src="landing/video/cromo.webp" width="400" alt="La rocola con el tema Cromo: se elige una canción en la biblioteca y empieza a sonar."><br><b>Cromo</b> · Mediados de los 50</td></tr>
+<tr><td align="center"><img src="landing/video/neon.webp" width="400" alt="La rocola con el tema Neón: se elige una canción en la biblioteca y empieza a sonar."><br><b>Neón</b> · Los 60 y 70</td>
+<td align="center"><img src="landing/video/display.webp" width="400" alt="La rocola con el tema Display: se elige una canción en la biblioteca y empieza a sonar."><br><b>Display</b> · Los 80</td></tr>
+</table>
 
 ## Por qué Rocola
 
+- **Cuatro temas, cuatro épocas.** Ámbar (fines de los 40), Cromo (mediados de los 50), Neón (los 60 y 70) y Display (los
+  80) cambian todo lo que se ve; se elige con una línea de configuración, y [podés hacer el tuyo](docs/09-branding-theming.md).
+  La v0.1.2-beta trae Ámbar; los otros tres, terminados, vienen en la próxima versión. [Videos](https://bafif.github.io/rocola/#temas).
 - **Se prueba sin tocar el disco.** El sistema en vivo corre en RAM sobre la imagen de solo lectura del pendrive:
   no se escribe nada en la PC hasta que instalás.
 - **Nunca borra un disco por su cuenta.** El instalador se abre solo desde el menú y solo desde el pendrive; elegís

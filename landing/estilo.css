@@ -114,6 +114,25 @@ code { font-family: ui-monospace, 'DejaVu Sans Mono', monospace; font-size: 0.9e
 }
 .pantallas figcaption { margin-top: 0.8rem; color: var(--papel-tenue); font-size: 1rem; }
 
+/* The themes, each filmed playing */
+.temas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 2.4rem 2rem; margin-top: 2.6rem; }
+.tema { margin: 0; }
+.tema video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: #000;
+  border: 2px solid var(--bronce);
+  border-radius: 6px;
+  box-shadow: 0 22px 44px rgb(0 0 0 / 0.5);
+}
+.tema video:focus-visible { outline: 3px solid var(--luz); outline-offset: 3px; }
+.tema h3 { margin: 1rem 0 0.3rem; font-size: 1.45rem; font-weight: 600; }
+.epoca { margin-left: 0.5rem; color: var(--luz); font: 400 1.05rem/1 'Special Elite', 'Courier New', monospace; }
+.tema p { margin: 0; color: var(--papel-tenue); font-size: 1.05rem; }
+.nota { max-width: 70ch; margin: 2.4rem 0 0; }
+
 /* Paper cards with their code, like the library of the jukebox */
 .tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.5rem; }
 .tarjeta, .papel {

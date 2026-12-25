@@ -15,13 +15,18 @@ installer copies it to the internal disk: from then on the PC starts straight in
 controls, on a modern monitor or a CRT. It plays through analog, HDMI, USB or Bluetooth speakers and speaks English
 and Spanish.
 
-<p align="center"><img src="docs/screenshots/ui-library.png" width="400" alt="The library: the artists as paper
-cards in two columns, with codes A1 to A8, under the ROCOLA marquee and a row of lamps."> <img
-src="docs/screenshots/ui-nowplaying.png" width="400" alt="Now playing: a 45 record on the left, and on the right
-the title, the artist, the album, lamps for the progress and the volume, and the next song."></p>
+<table align="center">
+<tr><td align="center"><img src="landing/en/video/ambar.webp" width="400" alt="The jukebox in the Ámbar theme: a song is picked in the library and starts playing."><br><b>Ámbar</b> · Late 1940s</td>
+<td align="center"><img src="landing/en/video/cromo.webp" width="400" alt="The jukebox in the Cromo theme: a song is picked in the library and starts playing."><br><b>Cromo</b> · Mid 1950s</td></tr>
+<tr><td align="center"><img src="landing/en/video/neon.webp" width="400" alt="The jukebox in the Neón theme: a song is picked in the library and starts playing."><br><b>Neón</b> · 1960s and 70s</td>
+<td align="center"><img src="landing/en/video/display.webp" width="400" alt="The jukebox in the Display theme: a song is picked in the library and starts playing."><br><b>Display</b> · 1980s</td></tr>
+</table>
 
 ## Why Rocola
 
+- **Four themes, four eras.** Ámbar (late 1940s), Cromo (mid 1950s), Neón (1960s and 70s) and Display (1980s) change
+  everything on screen; one line of configuration picks it, and [you can make your own](docs/09-branding-theming.en.md).
+  v0.1.2-beta comes with Ámbar; the other three, finished, come in the next version. [Videos](https://bafif.github.io/rocola/en/#themes).
 - **Try it without touching the disk.** The live system runs in RAM on top of the stick's read-only image: nothing
   is written to the PC until you install.
 - **It never wipes a disk on its own.** The installer opens only from the menu, and only from the stick; you pick
