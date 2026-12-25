@@ -35,6 +35,8 @@ class RocolaApp:
     song_started: float | None = None
     # The queue's version and the place of the next song when it was last asked for.
     _next_key: tuple | None = None
+    # MPD was reading the music folder when last asked.
+    _scanning = False
     # True while a frame is drawn only because something moves (no input, nothing new from
     # MPD): a scene may then draw again just what moves and send only that to the screen.
     motion_only = False
@@ -295,7 +297,9 @@ class RocolaApp:
         try:
             if not self.mpd.connected:
                 self.mpd.connect()
-                self._db_update = None
+                # Asked before listing the songs: if a scan ends in between, the next check
+                # sees another db_update and reads them again.
+                self._db_update = self.mpd.stats().get("db_update")
                 self._on_mpd_connected()  # recién conectado: poblar la biblioteca
             status, song = self.mpd.status(), self.mpd.current_song()
             if status != self.state["status"] or song != self.state["song"]:
@@ -306,6 +310,11 @@ class RocolaApp:
             self.state["status"], self.state["song"] = status, song
             self._update_cover()
             self._update_next(status)
+            scanning = "updating_db" in status
+            if self._scanning and not scanning:  # db_update counts whole seconds: two scans
+                self._db_update = None  # that end in the same one look like a single scan
+                self._on_mpd_connected()
+            self._scanning = scanning
             if now - self._last_stats >= 5.0:
                 self._last_stats = now
                 self._check_library_changed()
@@ -380,6 +389,9 @@ class RocolaApp:
         return None
 
     # --- theme --------------------------------------------------------------
+    def theme_name(self) -> str:
+        return self.theme.name
+
     def next_theme(self) -> None:
         """Dress the jukebox in the next theme at once, and save it (theme.conf) for the next
         start; the live system forgets it when it is turned off, like everything else."""

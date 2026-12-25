@@ -635,7 +635,7 @@ class MenuScene(PanelScene):
             self.app.set_scene("library")
 
     def _label_values(self, key: str) -> dict[str, str]:
-        return {"name": self.app.theme.name} if key == "theme" else {}
+        return {"name": self.app.theme_name()} if key == "theme" else {}
 
     def draw(self, surface) -> None:
         h = surface.get_height()

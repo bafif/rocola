@@ -167,7 +167,9 @@ def test_the_loop_draws_only_the_lamps_while_they_run_then_a_still_frame(monkeyp
     monkeypatch.setattr(app, "set_scene", set_scene)
 
     def quit_later():
-        time.sleep(1.0)
+        deadline = time.monotonic() + 15  # a busy machine takes longer to get there
+        while frames[-2:] != [True, False] and time.monotonic() < deadline:
+            time.sleep(0.05)
         pygame.event.post(pygame.event.Event(pygame.QUIT))
 
     threading.Thread(target=quit_later, daemon=True).start()

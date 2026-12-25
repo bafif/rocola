@@ -42,3 +42,28 @@ def test_refreshes_only_when_db_update_changes(app_and_server):
     assert lib.refreshes == 2
     poll(app)
     assert lib.refreshes == 2
+
+
+def test_a_scan_that_ends_while_the_songs_are_listed_is_not_missed(app_and_server):
+    app, srv, lib = app_and_server
+
+    def refresh():
+        lib.refreshes += 1
+        srv.responses["stats"] = ["db_update: 101"]  # the scan ends right after the list
+
+    lib.refresh = refresh
+    poll(app)
+    poll(app)
+    assert lib.refreshes == 2
+
+
+def test_reads_again_when_a_scan_ends_even_within_the_same_second(app_and_server):
+    app, srv, lib = app_and_server
+    srv.responses["status"] = ["state: stop", "updating_db: 1"]
+    poll(app)
+    assert lib.refreshes == 1
+    srv.responses["status"] = ["state: stop"]
+    poll(app)
+    assert lib.refreshes == 2
+    poll(app)
+    assert lib.refreshes == 2
