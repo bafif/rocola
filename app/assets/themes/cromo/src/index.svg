@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">
+  <!-- Cromo: the card of an artist or an album, in a chrome frame. Original artwork of the Rocola project (MIT). -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1ecdc"/></linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.18" stop-color="#dfe5e7"/><stop offset="0.46" stop-color="#aab4b9"/><stop offset="0.5" stop-color="#69757b"/><stop offset="0.62" stop-color="#b9c3c7"/><stop offset="0.88" stop-color="#f2f5f6"/><stop offset="1" stop-color="#8b969b"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="240" height="48" fill="url(#chrome)"/>
+  <rect x="4" y="4" width="232" height="40" fill="#0f3b3d"/>
+  <rect x="5" y="5" width="230" height="38" fill="url(#paper)"/>
+</svg>

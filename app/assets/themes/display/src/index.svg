@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40" shape-rendering="crispEdges">
+  <!-- Display: the card of an artist or an album, a raised key. Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="120" height="40" fill="#000000"/>
+  <rect x="1" y="1" width="118" height="38" fill="#4a4a4a"/>
+  <rect x="2" y="2" width="117" height="37" fill="#262626"/>
+  <rect x="2" y="2" width="116" height="36" fill="#161616"/>
+</svg>

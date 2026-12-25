@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
+  <!-- Cromo: the cabinet on the 240p grid, flat enamel and chrome lines. Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="320" height="240" fill="#0f3b3d"/>
+  <rect x="0" y="170" width="320" height="70" fill="#0a2c2e"/>
+  <path d="M40 56 Q42.5 67.5 54 70 Q42.5 72.5 40 84 Q37.5 72.5 26 70 Q37.5 67.5 40 56Z" fill="#1f6f6d"/>
+  <path d="M280 56 Q282.5 67.5 294 70 Q282.5 72.5 280 84 Q277.5 72.5 266 70 Q277.5 67.5 280 56Z" fill="#1f6f6d"/>
+  <path d="M100 122 Q101.4 128.6 108 130 Q101.4 131.4 100 138 Q98.6 131.4 92 130 Q98.6 128.6 100 122Z" fill="#1f6f6d"/>
+  <path d="M220 122 Q221.4 128.6 228 130 Q221.4 131.4 220 138 Q218.6 131.4 212 130 Q218.6 128.6 220 122Z" fill="#1f6f6d"/>
+  <rect x="4" y="36" width="3" height="180" fill="#c9d0d3"/>
+  <rect x="10" y="36" width="3" height="180" fill="#c9d0d3"/>
+  <rect x="312" y="36" width="3" height="180" fill="#c9d0d3"/>
+  <rect x="306" y="36" width="3" height="180" fill="#c9d0d3"/>
+  <rect x="0" y="226" width="320" height="2" fill="#c9d0d3"/>
+  <rect x="0" y="231" width="320" height="2" fill="#c9d0d3"/>
+  <rect x="0" y="236" width="320" height="2" fill="#c9d0d3"/>
+</svg>

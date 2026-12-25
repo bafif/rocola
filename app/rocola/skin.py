@@ -94,6 +94,35 @@ class Skin:
         tubes = _int(spec.get("tubes"), 0, 0, 2)
         return (2 if tubes else 0), _int(spec.get("per_tube"), 5, 1, 12)
 
+    def ignition(self, fraction: float) -> float:
+        """How bright the marquee is `fraction` (0 to 1) into lighting up: steadily brighter,
+        or, with `ignite = "parpadeo"`, a neon tube that flickers before it catches."""
+        if self.theme.effect("ignite") != "parpadeo":
+            return fraction
+        steps = (0.0, 0.0, 0.7, 0.1, 0.1, 0.9, 0.3, 0.3, 0.8, 1.0)
+        return steps[min(len(steps) - 1, int(fraction * len(steps)))] if fraction < 1 else 1.0
+
+    def scanlines(self, surface: pygame.Surface, rects: list | None = None) -> None:
+        """Darken one line in every two of a 240-line picture, over the whole screen or over
+        what was just drawn (`rects`): each spot must be darkened once per time it is drawn."""
+        amount = self.theme.effect("scanlines", 0)
+        if not isinstance(amount, (int, float)) or isinstance(amount, bool) or amount <= 0:
+            return
+        size = surface.get_size()
+        pitch = max(2, size[1] // 240)
+
+        def make() -> pygame.Surface:
+            layer = _layer(size, alpha=True)
+            layer.fill((0, 0, 0, 0))
+            shadow = (0, 0, 0, round(255 * min(0.6, amount)))
+            for y in range(pitch - pitch // 2, size[1], pitch):
+                layer.fill(shadow, (0, y, size[0], pitch // 2))
+            return layer
+
+        lines = self._layers.get_or(("scanlines", size), make)
+        for rect in [surface.get_rect()] if rects is None else rects:
+            surface.blit(lines, rect.topleft, rect)
+
     def rpm(self) -> float:
         """How fast the record on the now playing screen turns (45 unless the theme says)."""
         spec = self.theme.effect("record")
@@ -254,12 +283,21 @@ class Skin:
     def _control(self, surface, box: pygame.Rect, control: str, label: str) -> None:
         glow, accent = self.theme.color("glow"), self.theme.color("accent")
         r = box.w // 2
+        if control == "button" and self.theme.effect("keys") == "cuadradas":  # a keypad's key
+            pygame.draw.rect(surface, self.theme.color("surface"), box)
+            pygame.draw.rect(surface, self.theme.color("on_dark_dim"), box, max(1, box.w // 10))
+            if label:
+                img = self.render(label, max(8, box.h * 3 // 5), "code")
+                surface.blit(img, img.get_rect(center=box.center))
+            return
         if control == "button":  # a round cap with a ring of light, and its number
             pygame.draw.circle(surface, accent, box.center, r)
             pygame.draw.circle(surface, glow, box.center, r, max(2, r // 4))
             if label:
                 size = self.shrink_to(max(8, box.h * 3 // 5), box.h - 2 * max(2, r // 4), "digits")
-                img = self.render(label, size, "normal", "digits")
+                # The number in whichever stands out from the cap: the light text or the cabinet.
+                tone = "selected" if sum(accent) > 380 else "normal"
+                img = self.render(label, size, tone, "digits")
                 surface.blit(img, img.get_rect(center=box.center))
             return
         # The stick: a ball and two arrows, up and down or left and right.
@@ -310,10 +348,31 @@ class Skin:
                 simg = self.render(subtitle, small, "ink_dim", "body", room // 2)
                 layer.blit(simg, (w - right - simg.get_width(), (h - simg.get_height()) // 2))
                 timg = self.render(title, big, "ink", "marquee", room - pad - simg.get_width())
-            layer.blit(timg, (left, (h - timg.get_height()) // 2))
+            pos = (left, (h - timg.get_height()) // 2)
+            if self.theme.effect("sign") == "neon":
+                halo = self._halo(timg, max(3, h // 10))
+                spread = (halo.get_width() - timg.get_width()) // 2
+                layer.blit(halo, (pos[0] - spread, pos[1] - spread))
+            layer.blit(timg, pos)
             return layer
 
         return surface.blit(self._layers.get_or(key, make), rect.topleft)
+
+    def _halo(self, text: pygame.Surface, spread: int) -> pygame.Surface:
+        """The light a neon tube bent into `text` throws around it, in the accent color. Drawn
+        once with the marquee; blurred by shrinking and enlarging, which every pygame can do."""
+        w, h = text.get_width() + 2 * spread, text.get_height() + 2 * spread
+        shape = pygame.Surface((w, h), pygame.SRCALPHA)
+        shape.blit(text, (spread, spread))
+        shape.fill((0, 0, 0, 255), special_flags=pygame.BLEND_RGBA_MULT)
+        shape.fill((*self.theme.color("accent"), 0), special_flags=pygame.BLEND_RGBA_ADD)
+        out = pygame.Surface((w, h), pygame.SRCALPHA)
+        for shrink in (max(2, spread // 2), max(2, spread)):  # a tight light and a wide one
+            small = pygame.transform.smoothscale(shape, (max(1, w // shrink), max(1, h // shrink)))
+            blurred = pygame.transform.smoothscale(small, (w, h))
+            out.blit(blurred, (0, 0))
+            out.blit(blurred, (0, 0))
+        return out
 
     # --- selection ------------------------------------------------------------
     def cursor_bar(self, surface: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
@@ -379,8 +438,14 @@ class Skin:
                 break  # title needs the room more (never under the display's minimum)
             code_size -= 1
         cimg = self.render(code, code_size, "code", "digits")
-        layer.blit(cimg, (left, (h - cimg.get_height()) // 2))
         x = left + pad + max(cimg.get_width(), self.font("digits", code_size).size("M00")[0])
+        tab = self.theme.piece("tab")
+        if tab is not None:  # a tab of its own for the code, centered in it
+            width = x - pad // 2
+            layer.blit(tab.render(width, h), (0, 0))
+            layer.blit(cimg, cimg.get_rect(center=(width // 2, h // 2)))
+        else:
+            layer.blit(cimg, (left, (h - cimg.get_height()) // 2))
         text_w = w - x - right
         band = max(2, h // 10)
         if kind == "strip":  # a title strip: the stripe across, clear of the code

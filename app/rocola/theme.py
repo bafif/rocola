@@ -43,10 +43,11 @@ _DERIVED = {
     "on_dark_dim": ("on_dark", "background", 0.6),
 }
 
-FONT_ROLES = ("marquee", "strip", "body", "digits")
+FONT_ROLES = ("marquee", "title", "strip", "body", "digits")
 # Where a role looks when the theme has no file for it; after these, SDL's own font.
 _FONT_FALLBACK = {
     "marquee": ("strip", "body"),
+    "title": ("marquee", "strip", "body"),  # the song on the now playing screen
     "strip": ("body",),
     "digits": ("body",),
     "body": (),
@@ -133,6 +134,7 @@ class Piece:
 
     image: pygame.Surface
     slice: tuple[int, int, int, int] | None = None
+    pixel: bool = False  # pixel art: never smoothed
     _sizes: dict = field(default_factory=dict, repr=False)
 
     def render(self, width: int, height: int) -> pygame.Surface:
@@ -147,14 +149,19 @@ class Piece:
         if (iw, ih) == size:
             out = img
         elif self.slice is None or not self._fits(size):
-            try:  # smooth, so a grain or a glow does not come out in steps
-                out = pygame.transform.smoothscale(img, size)
-            except ValueError:  # smoothscale only takes 24/32-bit surfaces
-                out = pygame.transform.scale(img, size)
+            out = self._stretch(size)
         else:
             out = self._nine_slice(size)
         self._sizes[size] = out
         return out
+
+    def _stretch(self, size: tuple[int, int]) -> pygame.Surface:
+        if not self.pixel:
+            try:  # smooth, so a grain or a glow does not come out in steps
+                return pygame.transform.smoothscale(self.image, size)
+            except ValueError:  # smoothscale only takes 24/32-bit surfaces
+                pass
+        return pygame.transform.scale(self.image, size)
 
     def _fits(self, size: tuple[int, int]) -> bool:
         left, top, right, bottom = self.slice  # type: ignore[misc]
@@ -192,6 +199,8 @@ class Theme:
     effects: dict = field(default_factory=dict)
     safe_area: float = PROFILES["lcd"].safe_area
     antialias: bool = True
+    # Pixel art drawn on the 240-line grid: enlarged by whole numbers only, never smoothed.
+    pixel: bool = False
     # Files the theme names and that are not there (`python -m rocola.theme check` lists them).
     missing: list[str] = field(default_factory=list)
     _fonts: dict[str, Path | None] = field(default_factory=dict, repr=False)
@@ -255,6 +264,7 @@ class Theme:
             effects=dict(_table(data, "effects")),
             safe_area=float(safe),
             antialias=antialias if isinstance(antialias, bool) else True,
+            pixel=data.get("pixel") is True,
             missing=missing,
             _fonts=font_files,
             _pieces=pieces,
@@ -305,11 +315,20 @@ class Theme:
                 if pygame.display.get_surface() is not None:  # match the framebuffer once
                     has_alpha = img.get_flags() & pygame.SRCALPHA
                     img = img.convert_alpha() if has_alpha else img.convert()
-                piece = Piece(img, spec[1])
+                piece = self._on_grid(img, spec[1]) if self.pixel else Piece(img, spec[1])
             except (OSError, pygame.error) as exc:
                 print(f"[rocola] theme {self.name}: piece {name}: {exc}", file=sys.stderr)
         self._piece_cache[name] = piece
         return piece
+
+    @staticmethod
+    def _on_grid(img: pygame.Surface, cuts: tuple | None) -> Piece:
+        """A piece of pixel art at the whole number of times 240 lines fit in the screen."""
+        screen = pygame.display.get_surface()
+        times = max(1, screen.get_height() // 240) if screen is not None else 1
+        w, h = img.get_size()
+        img = pygame.transform.scale(img, (w * times, h * times))
+        return Piece(img, tuple(c * times for c in cuts) if cuts else None, pixel=True)
 
     def effect(self, name: str, default: object = None) -> object:
         """An effect's parameters as the theme wrote them (a table, a word or a number)."""

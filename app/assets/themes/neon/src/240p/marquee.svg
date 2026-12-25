@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="32" viewBox="0 0 268 32">
+  <!-- Neón: the sign on the 240p grid; the phosphor makes the glow. Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="268" height="32" fill="#0d0809" rx="6"/>
+  <rect x="3" y="3" width="262" height="26" fill="none" rx="5" stroke="#43e6ff" stroke-width="2"/>
+</svg>

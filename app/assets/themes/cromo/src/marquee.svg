@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="64" viewBox="0 0 480 64">
+  <!-- Cromo: the marquee, white enamel in a pointed chrome rim with a star at each end. Original artwork of the Rocola project (MIT). -->
+  <defs>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.18" stop-color="#dfe5e7"/><stop offset="0.46" stop-color="#aab4b9"/><stop offset="0.5" stop-color="#69757b"/><stop offset="0.62" stop-color="#b9c3c7"/><stop offset="0.88" stop-color="#f2f5f6"/><stop offset="1" stop-color="#8b969b"/></linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#fbf8ef"/><stop offset="1" stop-color="#d5dcdd"/></linearGradient>
+  </defs>
+  <path d="M22 1 H458 L479 32 L458 63 H22 L1 32Z" fill="url(#chrome)"/>
+  <path d="M25 7 H455 L472 32 L455 57 H25 L8 32Z" fill="#0f3b3d"/>
+  <path d="M27 10 H453 L468 32 L453 54 H27 L12 32Z" fill="url(#face)"/>
+  <rect x="30" y="49" width="420" height="3" fill="#ff6f59"/>
+  <path d="M30 19 Q31.2 30.8 43 32 Q31.2 33.2 30 45 Q28.8 33.2 17 32 Q28.8 30.8 30 19Z" fill="#ff6f59"/>
+  <path d="M450 19 Q451.2 30.8 463 32 Q451.2 33.2 450 45 Q448.8 33.2 437 32 Q448.8 30.8 450 19Z" fill="#ff6f59"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="64" viewBox="0 0 480 64">
+  <!-- Neón: the sign, a dark board with a neon tube around it. Original artwork of the Rocola project (MIT). -->
+  <rect x="1" y="1" width="478" height="62" fill="#0d0809" rx="14"/>
+  <rect x="1" y="1" width="478" height="62" fill="none" rx="14" stroke="#4a3336" stroke-width="2"/>
+  <rect x="9" y="9" width="462" height="46" rx="10" fill="none" stroke="#43e6ff" stroke-opacity="0.1" stroke-width="12"/>
+  <rect x="9" y="9" width="462" height="46" rx="10" fill="none" stroke="#43e6ff" stroke-opacity="0.16" stroke-width="9"/>
+  <rect x="9" y="9" width="462" height="46" rx="10" fill="none" stroke="#43e6ff" stroke-opacity="0.3" stroke-width="6"/>
+  <rect x="9" y="9" width="462" height="46" rx="10" fill="none" stroke="#43e6ff" stroke-width="3"/>
+  <rect x="9" y="9" width="462" height="46" rx="10" fill="none" stroke="#e6fcff" stroke-width="1.2"/>
+</svg>

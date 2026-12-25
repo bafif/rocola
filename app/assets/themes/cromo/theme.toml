@@ -1,0 +1,60 @@
+# Cromo: rocola de mediados de los 50. Esmalte turquesa en dos tonos, aletas y molduras
+# cromadas, estrellas de cuatro puntas y pestañas de cromo con el código. Formato en docs/09.
+# Las piezas son PNG que salen de los SVG originales de src/ (make theme-assets); las fuentes
+# están en app/assets/fonts/, cada una con su licencia (README.md de esa carpeta).
+version = 2
+name    = "Cromo"
+
+[colors]
+background  = "#0f3b3d"   # esmalte del gabinete
+surface     = "#fbf8ef"   # papel de las tarjetas y esmalte de la marquesina
+text        = "#0f2a2c"
+text_dim    = "#33585a"
+on_dark     = "#fbf8ef"
+on_dark_dim = "#c9d0d3"
+accent      = "#8f2416"   # coral oscuro: códigos y franjas
+glow        = "#ff9a86"   # coral: el cursor y las estrellas
+
+[fonts]
+marquee = "fonts/Yellowtail-Regular.ttf"   # la marquesina y el tema que suena: a pincel
+strip   = "fonts/Oswald-Medium.ttf"        # las tarjetas
+body    = "fonts/Oswald-Medium.ttf"
+digits  = "fonts/Oswald-SemiBold.ttf"
+
+[pieces]   # PNG y sus nueve cortes: izq, arriba, der, abajo
+cabinet  = "cabinet.png"                                       # esmalte, aletas y rejilla
+marquee  = { file = "marquee.png", slice = [50, 14, 50, 16] }  # esmalte blanco en marco en punta
+strip    = { file = "strip.png",   slice = [4, 4, 4, 4] }      # papel: la franja la pone la rocola
+index    = { file = "index.png",   slice = [8, 8, 8, 8] }      # papel con marco cromado
+tab      = { file = "tab.png",     slice = [2, 0, 6, 0] }      # la pestaña del código
+cursor   = { file = "cursor.png",  slice = [8, 8, 8, 8] }
+lamp_on  = "lamp_on.png"
+lamp_off = "lamp_off.png"
+
+[effects]
+record = { rpm = 45 }
+chaser = { lamps = 14, step_ms = 140 }
+
+[variant.crt15]   # CRT por RGB a 15 kHz: 320×240 o 384×288
+fonts.marquee   = "fonts/VT323-Regular.ttf"   # letra de píxeles: a 240p, nada más se lee
+fonts.strip     = "fonts/VT323-Regular.ttf"
+fonts.body      = "fonts/VT323-Regular.ttf"
+fonts.digits    = "fonts/VT323-Regular.ttf"
+fonts.antialias = false
+pieces.cabinet  = "240p/cabinet.png"          # dibujadas en esa grilla: colores planos
+pieces.marquee  = { file = "240p/marquee.png", slice = [20, 6, 20, 8] }
+pieces.strip    = { file = "240p/strip.png",   slice = [3, 3, 3, 3] }
+pieces.index    = { file = "240p/index.png",   slice = [4, 4, 4, 4] }
+pieces.tab      = { file = "240p/tab.png",     slice = [2, 0, 3, 0] }
+pieces.cursor   = { file = "240p/cursor.png",  slice = [4, 4, 4, 4] }
+pieces.lamp_on  = "240p/lamp_on.png"          # estrellas sin halo: lo hace el fósforo
+pieces.lamp_off = "240p/lamp_off.png"
+colors.text_dim = "#22484a"
+colors.glow     = "#ffc4b8"   # 7:1 sobre el esmalte
+
+[variant.tv]      # TV por compuesto, S-Video o conversor
+safe_area       = 0.10
+pieces.lamp_on  = "240p/lamp_on.png"
+pieces.lamp_off = "240p/lamp_off.png"
+colors.text_dim = "#22484a"   # más contraste de luminancia
+colors.glow     = "#ffc4b8"

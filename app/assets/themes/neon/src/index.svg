@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">
+  <!-- Neón: the card of an artist or an album, a dark plate with a thin neon tube. Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="240" height="48" fill="#160d0f"/>
+  <rect x="5" y="5" width="230" height="38" rx="6" fill="none" stroke="#ff5a4a" stroke-opacity="0.1" stroke-width="8"/>
+  <rect x="5" y="5" width="230" height="38" rx="6" fill="none" stroke="#ff5a4a" stroke-opacity="0.16" stroke-width="6"/>
+  <rect x="5" y="5" width="230" height="38" rx="6" fill="none" stroke="#ff5a4a" stroke-opacity="0.3" stroke-width="4"/>
+  <rect x="5" y="5" width="230" height="38" rx="6" fill="none" stroke="#ff5a4a" stroke-width="2"/>
+  <rect x="5" y="5" width="230" height="38" rx="6" fill="none" stroke="#ffd9d2" stroke-width="0.8"/>
+</svg>

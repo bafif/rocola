@@ -23,6 +23,7 @@ from .skin import chase, progress
 class Scene:
     # True while something on it moves: the app then draws every frame instead of resting.
     animating = False
+    scanlines = False
 
     def __init__(self, app):
         self.app = app
@@ -78,6 +79,8 @@ class JukeboxScene(Scene):
     """A screen of the jukebox itself (the selector, now playing), not of the operator panel:
     the cabinet, and on top the marquee with a row of lamps that run for a moment when a song
     starts. Everything sits inside the display's safe area."""
+
+    scanlines = True  # a theme may lay the lines of an old monitor over it
 
     # How long the lamps run when a song starts, by effects level (effects.py).
     CHASE_S = {"completo": 4.0, "suave": 2.0, "apagado": 0.0}
@@ -195,7 +198,7 @@ class JukeboxScene(Scene):
         drawn = self.skin.marquee(surface, rect, *text)
         lighting = self._lighting()
         if lighting is not None:
-            self.skin.shade(surface, rect, 1.0 - lighting)
+            self.skin.shade(surface, rect, 1.0 - self.skin.ignition(lighting))
         return drawn
 
     def _frame(self, surface, subtitle: str) -> pygame.Rect:
@@ -519,7 +522,7 @@ class NowPlayingScene(JukeboxScene):
         song = self.app.state.get("song", {})
         status = self.app.state.get("status", {})
         upcoming = self.app.state.get("next") or {}
-        big, body = skin.fit_size(max(22, h // 12), box.w, "marquee"), max(16, h // 20)
+        big, body = skin.fit_size(max(22, h // 12), box.w, "title"), max(16, h // 20)
         line = skin.line_height(body)
         gap = max(3, h // 80)
         title = song.get("Title") or (_basename(song["file"]) if song.get("file") else "—")
@@ -527,7 +530,7 @@ class NowPlayingScene(JukeboxScene):
         volume = status.get("volume", "")
 
         # (what, height, how important: 0 always, then the order to leave them out)
-        rows = [("title", skin.line_height(big, "marquee"), 0)]
+        rows = [("title", skin.line_height(big, "title"), 0)]
         rows += [("artist", line, 0)] if song.get("Artist") else []
         rows += [("album", line, 2)] if song.get("Album") else []
         rows += [("progress", line, 0)] if song.get("file") else []
@@ -542,7 +545,7 @@ class NowPlayingScene(JukeboxScene):
         y = box.y + max(0, (box.h - (sum(r[1] + gap for r in rows) - gap)) // 2)
         for what, height, _level in rows:
             if what == "title":
-                skin.text(surface, title, (box.x, y), big, "normal", "marquee", box.w)
+                skin.text(surface, title, (box.x, y), big, "normal", "title", box.w)
             elif what in ("artist", "album"):
                 text = song.get("Artist" if what == "artist" else "Album", "")
                 skin.text(surface, text, (box.x, y), body, "dim", max_width=box.w)

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="32" viewBox="0 0 268 32">
+  <!-- Cromo: the marquee on the 240p grid; lines of 2 px or more. Original artwork of the Rocola project (MIT). -->
+  <path d="M12 0 H256 L268 16 L256 32 H12 L0 16Z" fill="#c9d0d3"/>
+  <path d="M14 3 H254 L264 16 L254 29 H14 L4 16Z" fill="#fbf8ef"/>
+  <rect x="16" y="25" width="236" height="2" fill="#ff6f59"/>
+</svg>

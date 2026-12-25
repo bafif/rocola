@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <!-- Cromo: the cabinet, two-tone teal enamel with chrome fins, a grille and four-pointed stars. Original artwork of the Rocola project (MIT). -->
+  <defs>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17555a"/><stop offset="0.55" stop-color="#0f3b3d"/><stop offset="1" stop-color="#0a2a2c"/></linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.18" stop-color="#dfe5e7"/><stop offset="0.46" stop-color="#aab4b9"/><stop offset="0.5" stop-color="#69757b"/><stop offset="0.62" stop-color="#b9c3c7"/><stop offset="0.88" stop-color="#f2f5f6"/><stop offset="1" stop-color="#8b969b"/></linearGradient>
+    <linearGradient id="chromeh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="0.18" stop-color="#dfe5e7"/><stop offset="0.46" stop-color="#aab4b9"/><stop offset="0.5" stop-color="#69757b"/><stop offset="0.62" stop-color="#b9c3c7"/><stop offset="0.88" stop-color="#f2f5f6"/><stop offset="1" stop-color="#8b969b"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="640" height="480" fill="url(#enamel)"/>
+  <path d="M0 330 Q320 250 640 330 L640 480 L0 480Z" fill="#0b2e30"/>
+  <path d="M70 94 Q72.5 117.5 96 120 Q72.5 122.5 70 146 Q67.5 122.5 44 120 Q67.5 117.5 70 94Z" fill="#2fa5a0" fill-opacity="0.5"/>
+  <path d="M196 217 Q197.4 230.6 211 232 Q197.4 233.4 196 247 Q194.6 233.4 181 232 Q194.6 230.6 196 217Z" fill="#2fa5a0" fill-opacity="0.35"/>
+  <path d="M330 100 Q331.2 110.8 342 112 Q331.2 113.2 330 124 Q328.8 113.2 318 112 Q328.8 110.8 330 100Z" fill="#2fa5a0" fill-opacity="0.35"/>
+  <path d="M452 221 Q453.6 236.4 469 238 Q453.6 239.6 452 255 Q450.4 239.6 435 238 Q450.4 236.4 452 221Z" fill="#2fa5a0" fill-opacity="0.35"/>
+  <path d="M566 90 Q568.7 115.3 594 118 Q568.7 120.7 566 146 Q563.3 120.7 538 118 Q563.3 115.3 566 90Z" fill="#2fa5a0" fill-opacity="0.5"/>
+  <path d="M120 288 Q121.2 298.8 132 300 Q121.2 301.2 120 312 Q118.8 301.2 108 300 Q118.8 298.8 120 288Z" fill="#2fa5a0" fill-opacity="0.45"/>
+  <path d="M520 283 Q521.2 294.8 533 296 Q521.2 297.2 520 309 Q518.8 297.2 507 296 Q518.8 294.8 520 283Z" fill="#2fa5a0" fill-opacity="0.45"/>
+  <path d="M262 187 Q262.9 195.1 271 196 Q262.9 196.9 262 205 Q261.1 196.9 253 196 Q261.1 195.1 262 187Z" fill="#2fa5a0" fill-opacity="0.4"/>
+  <path d="M388 100 Q389.0 109.0 398 110 Q389.0 111.0 388 120 Q387.0 111.0 378 110 Q387.0 109.0 388 100Z" fill="#2fa5a0" fill-opacity="0.4"/>
+  <rect x="6" y="60" width="5" height="400" fill="url(#chromeh)" rx="2.5"/>
+  <rect x="629" y="60" width="5" height="400" fill="url(#chromeh)" rx="2.5"/>
+  <rect x="14" y="86" width="5" height="348" fill="url(#chromeh)" rx="2.5"/>
+  <rect x="621" y="86" width="5" height="348" fill="url(#chromeh)" rx="2.5"/>
+  <rect x="0" y="469" width="640" height="3" fill="url(#chrome)"/>
+  <rect x="0" y="475" width="640" height="3" fill="url(#chrome)"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">
+  <!-- Neón: a song's plate (the stripe is drawn by the jukebox). Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="240" height="48" fill="#160d0f"/>
+  <rect x="1" y="1" width="238" height="46" fill="none" stroke="#6b3a38" stroke-width="2"/>
+</svg>

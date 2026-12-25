@@ -144,9 +144,9 @@ class RocolaApp:
                 self.dirty = False  # before draw(): a scene that switches sets it again
                 last_draw = now
                 started = time.perf_counter()
-                self._present(self.scene.draw(self.screen) if self.scene else None)
-                if animating:
-                    self.effects.frame((time.perf_counter() - started) * 1000)
+                self._present(self._draw())
+                if animating and self.effects.frame((time.perf_counter() - started) * 1000):
+                    self.dirty = True  # a level less: what it leaves out goes away now
             self._poll_state()
             self._check_boot(time.monotonic())
             self._check_idle(time.monotonic())
@@ -154,6 +154,13 @@ class RocolaApp:
                 self.clock.tick(getattr(self.scene, "fps", None) or self.config.fps)
 
         self._shutdown()
+
+    def _draw(self) -> list | None:
+        """The scene, with the theme's scanlines over what it drew; the rects that changed."""
+        rects = self.scene.draw(self.screen) if self.scene else None
+        if getattr(self.scene, "scanlines", False) and self.effects.level != "apagado":
+            self.skin.scanlines(self.screen, rects)
+        return rects
 
     @staticmethod
     def _present(rects: list | None) -> None:
@@ -167,8 +174,7 @@ class RocolaApp:
         """Dibuja la escena y guarda un PNG. Tolera que MPD no esté disponible."""
         self._poll_state()
         for _ in range(3):  # un par de frames para asentar layout/estado
-            if self.scene:
-                self.scene.draw(self.screen)
+            self._draw()
             pygame.display.flip()
             self.clock.tick(self.config.fps)
         try:

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="52" viewBox="0 0 240 52">
+  <!-- Cromo: the light around the chosen card. Original artwork of the Rocola project (MIT). -->
+  <defs>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.18" stop-color="#dfe5e7"/><stop offset="0.46" stop-color="#aab4b9"/><stop offset="0.5" stop-color="#69757b"/><stop offset="0.62" stop-color="#b9c3c7"/><stop offset="0.88" stop-color="#f2f5f6"/><stop offset="1" stop-color="#8b969b"/></linearGradient>
+  </defs>
+  <rect x="3" y="3" width="234" height="46" rx="3" fill="none" stroke="#7a1d10" stroke-width="6"/>
+  <rect x="3" y="3" width="234" height="46" rx="3" fill="none" stroke="#ff9a86" stroke-width="4"/>
+</svg>

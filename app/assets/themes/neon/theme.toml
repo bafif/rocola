@@ -1,0 +1,60 @@
+# Neón: la rocola de un bar de los 60 y 70. Pared de ladrillo de noche, un cartel de neón que
+# parpadea al prender y placas oscuras con un tubo rojo. Formato en docs/09.
+# Las piezas son PNG que salen de los SVG originales de src/ (make theme-assets); las fuentes
+# están en app/assets/fonts/, cada una con su licencia (README.md de esa carpeta).
+version = 2
+name    = "Neón"
+
+[colors]
+background  = "#1b1013"   # la pared
+surface     = "#160d0f"   # las placas y el cartel
+text        = "#fff1de"
+text_dim    = "#d3b8a8"
+on_dark     = "#fff1de"
+on_dark_dim = "#d9c3b4"
+accent      = "#ff5a4a"   # tubo rojo: el cartel, los códigos y las franjas
+glow        = "#43e6ff"   # tubo celeste: el cursor y las luces
+
+[fonts]
+marquee = "fonts/Monoton-Regular.ttf"      # tubos doblados
+title   = "fonts/Righteous-Regular.ttf"    # el tema que suena
+strip   = "fonts/Righteous-Regular.ttf"
+body    = "fonts/Righteous-Regular.ttf"
+digits  = "fonts/Righteous-Regular.ttf"
+
+[pieces]   # PNG y sus nueve cortes: izq, arriba, der, abajo
+cabinet  = "cabinet.png"                                       # ladrillo
+marquee  = { file = "marquee.png", slice = [28, 24, 28, 24] }  # el cartel y su tubo
+strip    = { file = "strip.png",   slice = [14, 4, 14, 4] }    # placa: la franja la pone la rocola
+index    = { file = "index.png",   slice = [14, 14, 14, 14] }  # placa con un tubo rojo
+cursor   = { file = "cursor.png",  slice = [18, 18, 18, 18] }
+lamp_on  = "lamp_on.png"
+lamp_off = "lamp_off.png"
+
+[effects]
+record = { rpm = 45 }
+chaser = { lamps = 20, step_ms = 90 }
+sign   = "neon"       # el título de la marquesina, con su luz alrededor
+ignite = "parpadeo"   # al prender, el cartel parpadea antes de quedar encendido
+
+[variant.crt15]   # CRT por RGB a 15 kHz: 320×240 o 384×288
+fonts.marquee   = "fonts/VT323-Regular.ttf"   # letra de píxeles: a 240p, nada más se lee
+fonts.title     = "fonts/VT323-Regular.ttf"
+fonts.strip     = "fonts/VT323-Regular.ttf"
+fonts.body      = "fonts/VT323-Regular.ttf"
+fonts.digits    = "fonts/VT323-Regular.ttf"
+fonts.antialias = false
+pieces.cabinet  = "240p/cabinet.png"          # dibujadas en esa grilla: colores planos
+pieces.marquee  = { file = "240p/marquee.png", slice = [10, 10, 10, 10] }
+pieces.strip    = { file = "240p/strip.png",   slice = [3, 3, 3, 3] }
+pieces.index    = { file = "240p/index.png",   slice = [5, 5, 5, 5] }
+pieces.cursor   = { file = "240p/cursor.png",  slice = [4, 4, 4, 4] }
+effects.glow    = "plano"     # el fósforo hace el halo: lámparas de color liso
+effects.sign    = "plano"
+colors.accent   = "#ff8a7a"   # 7:1 sobre las placas
+
+[variant.tv]      # TV por compuesto, S-Video o conversor
+safe_area       = 0.10
+effects.glow    = "plano"
+effects.sign    = "plano"     # en compuesto, el halo rojo se corre
+colors.accent   = "#ff8a7a"

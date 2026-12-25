@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="32" viewBox="0 0 160 32" shape-rendering="crispEdges">
+  <!-- Display: the marquee, a window of amber LEDs. Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="160" height="32" fill="#3a3a3a"/>
+  <rect x="1" y="1" width="158" height="30" fill="#1e1e1e"/>
+  <rect x="3" y="3" width="154" height="26" fill="#050505"/>
+  <rect x="4" y="4" width="152" height="24" fill="#120c02"/>
+  <defs><pattern id="leds" x="4" y="4" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="2" height="2" fill="#241700"/></pattern></defs>
+  <rect x="4" y="4" width="152" height="24" fill="url(#leds)"/>
+</svg>

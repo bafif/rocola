@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" shape-rendering="crispEdges">
+  <!-- Display: the cabinet, a black grille between two rails, with three colored stripes. Original artwork of the Rocola project (MIT). -->
+  <rect x="0" y="0" width="320" height="240" fill="#0b0b0b"/>
+  <defs><pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#0b0b0b"/><rect width="2" height="2" fill="#1c1c1c"/><rect x="2" y="2" width="2" height="2" fill="#141414"/></pattern></defs>
+  <rect x="0" y="0" width="320" height="240" fill="url(#mesh)"/>
+  <rect x="0" y="234" width="320" height="2" fill="#7a1a12"/>
+  <rect x="0" y="236" width="320" height="2" fill="#7a5400"/>
+  <rect x="0" y="238" width="320" height="2" fill="#1c6e33"/>
+  <rect x="0" y="0" width="10" height="240" fill="#1a1a1a"/>
+  <rect x="9" y="0" width="1" height="240" fill="#3a3a3a"/>
+  <rect x="4" y="10" width="2" height="2" fill="#4a4a4a"/>
+  <rect x="4" y="120" width="2" height="2" fill="#4a4a4a"/>
+  <rect x="4" y="228" width="2" height="2" fill="#4a4a4a"/>
+  <rect x="310" y="0" width="10" height="240" fill="#1a1a1a"/>
+  <rect x="310" y="0" width="1" height="240" fill="#3a3a3a"/>
+  <rect x="314" y="10" width="2" height="2" fill="#4a4a4a"/>
+  <rect x="314" y="120" width="2" height="2" fill="#4a4a4a"/>
+  <rect x="314" y="228" width="2" height="2" fill="#4a4a4a"/>
+</svg>
