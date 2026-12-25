@@ -25,8 +25,8 @@ and Spanish.
 ## Why Rocola
 
 - **Four themes, four eras.** Ámbar (late 1940s), Cromo (mid 1950s), Neón (1960s and 70s) and Display (1980s) change
-  everything on screen; one line of configuration picks it, and [you can make your own](docs/09-branding-theming.en.md).
-  v0.1.2-beta comes with Ámbar; the other three, finished, come in the next version. [Videos](https://bafif.github.io/rocola/en/#themes).
+  everything on screen; «Theme», in the menu, picks it, and [you can make your own](docs/09-branding-theming.en.md).
+  [Videos](https://bafif.github.io/rocola/en/#themes).
 - **Try it without touching the disk.** The live system runs in RAM on top of the stick's read-only image: nothing
   is written to the PC until you install.
 - **It never wipes a disk on its own.** The installer opens only from the menu, and only from the stick; you pick

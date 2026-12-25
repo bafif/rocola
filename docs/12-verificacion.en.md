@@ -54,6 +54,8 @@ and points to the menu to import songs.
 
 In QEMU/KVM, with the ISO built from the repository:
 
+- **Changing the theme** from the menu, live via BIOS and via UEFI; on the installed disk the chosen theme is still
+  there after a restart.
 - **Live boot** to the full-screen jukebox with MPD connected, with the default entry: via BIOS
   (800×600 through VBE, at 32 and at 16 bits of color) and via UEFI x64 (OVMF's GOP, 1280×800).
   Screenshots: [BIOS](screenshots/qemu-boot-ui.png) and [UEFI](screenshots/qemu-uefi-boot-ui.png).

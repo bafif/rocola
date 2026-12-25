@@ -54,6 +54,8 @@ manda al menú para importar canciones.
 
 En QEMU/KVM, con la ISO armada desde el repo:
 
+- **Cambio de tema** desde el menú, en vivo por BIOS y por UEFI; en el disco instalado el tema elegido sigue
+  después de reiniciar.
 - **Arranque en vivo** hasta la rocola a pantalla completa con MPD conectado, con la entrada por
   defecto: por BIOS (800×600 por VBE, con 32 y con 16 bits de color) y por UEFI x64 (GOP de OVMF,
   1280×800). Capturas: [BIOS](screenshots/qemu-boot-ui.png) y [UEFI](screenshots/qemu-uefi-boot-ui.png).

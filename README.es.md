@@ -25,8 +25,8 @@ Bluetooth, y habla español e inglés.
 ## Por qué Rocola
 
 - **Cuatro temas, cuatro épocas.** Ámbar (fines de los 40), Cromo (mediados de los 50), Neón (los 60 y 70) y Display (los
-  80) cambian todo lo que se ve; se elige con una línea de configuración, y [podés hacer el tuyo](docs/09-branding-theming.md).
-  La v0.1.2-beta trae Ámbar; los otros tres, terminados, vienen en la próxima versión. [Videos](https://bafif.github.io/rocola/#temas).
+  80) cambian todo lo que se ve; se elige con «Tema», en el menú, y
+  [podés hacer el tuyo](docs/09-branding-theming.md). [Videos](https://bafif.github.io/rocola/#temas).
 - **Se prueba sin tocar el disco.** El sistema en vivo corre en RAM sobre la imagen de solo lectura del pendrive:
   no se escribe nada en la PC hasta que instalás.
 - **Nunca borra un disco por su cuenta.** El instalador se abre solo desde el menú y solo desde el pendrive; elegís
