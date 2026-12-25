@@ -63,12 +63,22 @@ RUN useradd -m -s /bin/bash rocola \
  && passwd -d rocola
 
 # --- App, instalador y subsistema de video --------------------------------
-COPY app/        /opt/rocola/
-COPY installer/  /opt/rocola-installer/
-COPY display/    /opt/rocola-display/
-
+# Todo pasa por /tmp/stage y no se copia derecho a su lugar: COPY trae los permisos que
+# los archivos tienen en la máquina que arma la imagen (git sólo guarda si algo es
+# ejecutable) y se los pone también a los directorios que ya existían. Un checkout sin
+# lectura para otros (umask 077, una carpeta compartida por ACL) dejaba /etc, /usr y /home
+# cerrados para el usuario 'rocola': no había autologin ni UI. Acá se fijan los modos, y
+# --no-overwrite-dir deja como estaban los directorios del sistema.
+COPY app/                /tmp/stage/opt/rocola/
+COPY installer/          /tmp/stage/opt/rocola-installer/
+COPY display/            /tmp/stage/opt/rocola-display/
 # --- Overlay de configuración del SO --------------------------------------
-COPY os/rootfs-overlay/ /
+COPY os/rootfs-overlay/  /tmp/stage/
+RUN set -eux; \
+    chmod -R u=rwX,go=rX /tmp/stage; \
+    tar -C /tmp/stage --owner=root --group=root -cf /tmp/stage.tar .; \
+    tar -C / --no-overwrite-dir -xpf /tmp/stage.tar; \
+    rm -rf /tmp/stage /tmp/stage.tar
 
 # --- Permisos de ejecutables y enlaces ------------------------------------
 RUN set -eux; \
@@ -81,6 +91,15 @@ RUN set -eux; \
     install -d -o rocola -g rocola /var/lib/rocola-mpd /var/lib/rocola-mpd/playlists; \
     chown rocola:rocola /home/rocola/.bash_profile; \
     chown rocola:rocola /etc/rocola/audio.conf /etc/rocola/language.conf
+
+# --- Control: el usuario de la rocola puede leer y cargar todo lo que usa ---
+# Si esto falla, la imagen arrancaría a una consola o a un bucle de login: mejor cortar acá.
+RUN su rocola -s /bin/bash -c 'set -eu; \
+    for f in /etc/mpd.conf /etc/rocola/display.conf /etc/X11/Xwrapper.config ~/.bash_profile; do test -r "$f"; done; \
+    for f in session lang audio-default bt-pair; do test -r "/usr/local/bin/rocola-$f" -a -x "/usr/local/bin/rocola-$f"; done; \
+    test -e /usr/lib/systemd/user/dbus.socket; \
+    test -w /etc/rocola/language.conf -a -w /etc/rocola/audio.conf -a -w /var/lib/rocola-mpd -a -w ~; \
+    cd /opt/rocola && PYTHONDONTWRITEBYTECODE=1 SDL_VIDEODRIVER=dummy python3 -c "import rocola.app"'
 
 # --- Dependencias Python de la app (pygame-ce vía apt) --------------------
 # (python3-pygame y demás vienen en packages.list; instalá extras acá si hiciera falta)
