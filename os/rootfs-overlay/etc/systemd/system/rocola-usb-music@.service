@@ -4,6 +4,8 @@
 Description=Rocola — importar música del USB %I
 BindsTo=dev-%i.device
 After=dev-%i.device local-fs.target
+# /music is nofail in fstab, so local-fs.target does not wait for it: ask for it here.
+RequiresMountsFor=/music
 
 [Service]
 Type=oneshot

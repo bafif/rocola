@@ -44,6 +44,7 @@ doesn't send keys to a text console. Installing is a one-time thing; plugging in
                            If the USB stick booted with the default entry (nomodeset)
                            and the monitor isn't 15 kHz, the disk boots the same way: same
                            generic video (/etc/default/grub.d/rocola-video.cfg).
+                           With the non-PAE kernel, the disk keeps only that kernel.
 9. Reboot                → the PC boots the jukebox from the disk, on its own
 ```
 
@@ -52,7 +53,8 @@ doesn't send keys to a text console. Installing is a one-time thing; plugging in
 - **Manual** disk selection; never "the first one it finds".
 - Clear summary of the destructive operation before touching anything.
 - Typed confirmation (writing a word), not just "Enter".
-- Detection and warning if the target is the installation **USB stick itself** (it's excluded).
+- The installation **USB stick itself** isn't among the targets, whether written with `dd` or with Ventoy
+  (`rocola-live-disks` finds out which disk the live system came from).
 - Runs only from the USB stick: on an installed jukebox the option doesn't show up and the installer refuses to run,
   because the system's own disk would show up as a target.
 
@@ -66,7 +68,11 @@ doesn't send keys to a text console. Installing is a one-time thing; plugging in
 | `/music` | ext4 | the music; **persists** across reinstalls |
 
 With `/music` on its own partition you can update the OS without losing the music. And the GPT layout with the BIOS
-Boot Partition plus the ESP lets the same disk boot via BIOS and via UEFI x64.
+Boot Partition plus the ESP lets the same disk boot via BIOS and via UEFI x64. When installing from a BIOS boot, the
+protective MBR is marked active, because many old BIOSes won't boot a disk without that flag.
+
+A jukebox gets switched off at the wall, so a damaged disk must not keep it from opening: the check at boot repairs
+on its own (`fsck.repair=yes`), and `/music` and the ESP are `nofail` in `/etc/fstab`.
 
 The full install (partitioning, cloning, GRUB) is tested in QEMU, and the resulting disk boots to the UI via BIOS
 and via UEFI (see [12 · Verification](12-verificacion.en.md)).

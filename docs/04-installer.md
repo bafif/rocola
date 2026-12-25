@@ -46,6 +46,7 @@ con enchufar un teclado para eso.
                            Si el pendrive arrancó con la entrada por defecto (nomodeset)
                            y el monitor no es de 15 kHz, el disco arranca igual: mismo
                            video genérico (/etc/default/grub.d/rocola-video.cfg).
+                           Con el kernel sin PAE, el disco queda sólo con ese kernel.
 9. Reboot                → la PC arranca la rocola desde el disco, sola
 ```
 
@@ -54,7 +55,8 @@ con enchufar un teclado para eso.
 - Selección **manual** del disco; nunca "el primero que encuentre".
 - Resumen claro de la operación destructiva antes de tocar nada.
 - Confirmación tipográfica (escribir una palabra), no solo "Enter".
-- Detección y aviso si el destino es el **propio pendrive** de instalación (se excluye).
+- El **propio pendrive** de instalación no aparece entre los destinos, grabado con `dd` o con Ventoy
+  (`rocola-live-disks` averigua de qué disco salió el sistema en vivo).
 - Corre solo desde el pendrive: en una rocola instalada la opción no aparece y el instalador se
   niega, porque el disco del propio sistema aparecería como destino.
 
@@ -68,7 +70,12 @@ con enchufar un teclado para eso.
 | `/music` | ext4 | la música; **persiste** entre reinstalaciones |
 
 Con `/music` aparte se puede actualizar el SO sin perder la música. Y el esquema GPT con la BIOS
-Boot Partition más la ESP hace que el mismo disco arranque por BIOS y por UEFI x64.
+Boot Partition más la ESP hace que el mismo disco arranque por BIOS y por UEFI x64. Si se instala
+arrancando por BIOS, el MBR de protección queda marcado como activo, porque muchas BIOS viejas no
+arrancan un disco sin esa marca.
+
+La rocola se apaga de la llave, así que un disco dañado no tiene que impedir que abra: el chequeo al
+arrancar repara solo (`fsck.repair=yes`), y `/music` y la ESP van con `nofail` en `/etc/fstab`.
 
 La instalación completa (particionar, clonar, GRUB) está probada en QEMU, y el disco que queda arranca
 a la UI por BIOS y por UEFI (ver [12 · Verificación](12-verificacion.md)).

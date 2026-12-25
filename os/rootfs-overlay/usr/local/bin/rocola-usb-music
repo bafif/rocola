@@ -11,6 +11,9 @@ log() { echo "[rocola-usb-music] $*"; }
 
 [ -b "$dev" ] || { log "$dev is not a block device"; exit 0; }
 
+# The installer is writing a disk, maybe this one: stay out of its way.
+[ ! -e /run/rocola-installing ] || { log "the installer is running, skipping $dev"; exit 0; }
+
 # Never touch what is already mounted: the live medium the jukebox booted from, or a
 # USB disk the system was installed on.
 if findmnt -rn -S "$dev" >/dev/null 2>&1; then

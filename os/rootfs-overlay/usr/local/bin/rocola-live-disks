@@ -1,0 +1,40 @@
+#!/bin/bash
+# rocola-live-disks — imprime los discos (/dev/sdX) de los que salió el sistema en vivo.
+#
+# El instalador los saca de la lista de destinos: nadie tiene que poder borrar el pendrive
+# desde el que está instalando. Se parte del número de dispositivo del medio montado y se
+# baja por /sys, sin pasar por /dev:
+#   - pendrive grabado con dd: el medio es el disco entero o una de sus particiones;
+#   - Ventoy: es un dispositivo de device-mapper armado sobre una partición del pendrive, y
+#     su nodo (/dev/mapper/ventoy) ya no existe cuando termina de arrancar;
+#   - findiso/fromiso: es un loop, y el disco es el que tiene el archivo .iso (live-boot lo
+#     monta en /run/live/findiso o /run/live/fromiso).
+# ROCOLA_SYS y ROCOLA_MOUNTINFO cambian de dónde se lee (tests: os/tests/live-disks.sh).
+set -euo pipefail
+
+SYS="${ROCOLA_SYS:-/sys}"
+MOUNTINFO="${ROCOLA_MOUNTINFO:-/proc/self/mountinfo}"
+
+# disks_under <mayor:menor>: el disco, o los discos, que hay debajo de un dispositivo.
+disks_under() {
+    local dev="$SYS/dev/block/$1" s name found=no
+    [ -e "$dev" ] || return 0
+    dev="$(readlink -f "$dev")"
+    if [ -e "$dev/partition" ]; then
+        disks_under "$(cat "${dev%/*}/dev")"
+        return 0
+    fi
+    for s in "$dev"/slaves/*; do
+        [ -e "$s/dev" ] || continue
+        found=yes
+        disks_under "$(cat "$s/dev")"
+    done
+    if [ "$found" = no ]; then
+        name="${dev##*/}"
+        echo "/dev/${name//!//}"   # cciss!c0d0 en /sys es /dev/cciss/c0d0
+    fi
+}
+
+# mountinfo: el tercer campo es mayor:menor; el quinto, el punto de montaje.
+awk '$5 ~ "^/run/live/(medium|findiso|fromiso)$" {print $3}' "$MOUNTINFO" |
+    while read -r num; do disks_under "$num"; done | sort -u

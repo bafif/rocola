@@ -57,7 +57,17 @@ In QEMU/KVM, with the ISO built from the repository:
 - **Live boot** to the full-screen jukebox with MPD connected, with the default entry: via BIOS
   (800×600 through VBE, at 32 and at 16 bits of color) and via UEFI x64 (OVMF's GOP, 1280×800).
   Screenshots: [BIOS](screenshots/qemu-boot-ui.png) and [UEFI](screenshots/qemu-uefi-boot-ui.png).
-- **Installing** to an empty disk: it partitions, clones, installs GRUB for BIOS and UEFI, and the
+- **From a Ventoy stick** (1.1.19, normal mode), via BIOS and via UEFI x64: the jukebox opens, the
+  installer opens from the menu and doesn't offer the stick as a target, and the disk boots on its own.
+  In QEMU via UEFI, use `-device bochs-display`: with `-vga std`, Ventoy leaves the emulated card in an
+  unusable mode before it loads the ISO.
+- **Sound**: the song picked on screen comes out of the emulated sound card (measured on QEMU's
+  recording), live and from the disk.
+- **Without KMS or a framebuffer** via BIOS: the jukebox opens with the `vesa` driver. With the KMS entry
+  it opens with `modesetting`.
+- **Non-PAE kernel**: live, installed and booting from the disk, which keeps only that kernel.
+- **With the music partition damaged**, the installed disk still opens and says there is no music.
+- **Installing** to an empty disk or to an old one with an MBR and partitions: it partitions, clones, installs GRUB for BIOS and UEFI, and the
   disk boots on its own to the jukebox via BIOS and via UEFI, several times in a row
   ([BIOS](screenshots/installed-bios-boot-ui.png), [UEFI](screenshots/installed-uefi-boot-ui.png)).
   A disk under 14 GB is rejected with a message that says so.
@@ -72,7 +82,7 @@ In QEMU/KVM, with the ISO built from the repository:
   with the queue finished (the chosen one plays), a `[keys]` mapping in `rocola.toml` and
   "Test controls".
 
-The screenshots from these tests show the interface from before the Ámbar theme.
+The screenshots show the interface from before the Ámbar theme.
 
 ## On real hardware
 

@@ -10,7 +10,7 @@ final.
 ```bash
 make app-test      # la app con pytest, sin pantalla ni audio (driver dummy de SDL y un MPD falso)
 make app-lint      # ruff
-make os-test       # los scripts del SO que corren sin root (el import de música y el lector de EDID)
+make os-test       # los scripts del SO que corren sin root (import de música, video y discos)
 make theme-check   # contraste, letras con tilde y archivos de cada tema
 ```
 
@@ -57,7 +57,17 @@ En QEMU/KVM, con la ISO armada desde el repo:
 - **Arranque en vivo** hasta la rocola a pantalla completa con MPD conectado, con la entrada por
   defecto: por BIOS (800×600 por VBE, con 32 y con 16 bits de color) y por UEFI x64 (GOP de OVMF,
   1280×800). Capturas: [BIOS](screenshots/qemu-boot-ui.png) y [UEFI](screenshots/qemu-uefi-boot-ui.png).
-- **Instalación** a un disco vacío: particiona, clona, instala GRUB para BIOS y UEFI, y el disco
+- **Desde un pendrive Ventoy** (1.1.19, modo normal), por BIOS y por UEFI x64: la rocola abre, el
+  instalador se abre desde el menú y no ofrece el pendrive como destino, y el disco arranca solo. En
+  QEMU por UEFI hay que usar `-device bochs-display`: con `-vga std`, Ventoy deja la placa emulada en
+  un modo inservible antes de cargar la ISO.
+- **Sonido**: el tema elegido en pantalla sale por la placa emulada (medido en la grabación de QEMU),
+  en vivo y desde el disco.
+- **Sin KMS ni framebuffer** por BIOS: la rocola abre con el driver `vesa`. Con la entrada KMS abre con
+  `modesetting`.
+- **Kernel sin PAE**: en vivo, instalado y arrancando desde el disco, que queda sólo con ese kernel.
+- **Con la partición de música dañada**, el disco instalado abre igual y avisa que no hay música.
+- **Instalación** a un disco vacío o a uno viejo con MBR y particiones: particiona, clona, instala GRUB para BIOS y UEFI, y el disco
   arranca solo a la rocola por BIOS y por UEFI, varias veces seguidas
   ([BIOS](screenshots/installed-bios-boot-ui.png), [UEFI](screenshots/installed-uefi-boot-ui.png)).
   Un disco de menos de 14 GB se rechaza con un mensaje que lo dice.
@@ -72,7 +82,7 @@ En QEMU/KVM, con la ISO armada desde el repo:
   una canción con la cola terminada (suena la elegida), un mapeo de `[keys]` en `rocola.toml` y
   «Probar controles».
 
-Las capturas de estas pruebas muestran la interfaz anterior al tema Ámbar.
+Las capturas muestran la interfaz anterior al tema Ámbar.
 
 ## En hardware real
 

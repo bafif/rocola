@@ -6,6 +6,8 @@
 [Unit]
 Description=Rocola — música precargada en /music
 After=local-fs.target
+# /music va con nofail en el fstab, y así local-fs.target no la espera: se la pide acá.
+RequiresMountsFor=/music
 Before=getty.target
 
 [Service]

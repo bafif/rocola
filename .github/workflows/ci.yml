@@ -39,3 +39,5 @@ jobs:
         run: bash os/tests/display-edid.sh
       - name: Display setup
         run: bash os/tests/display-setup.sh
+      - name: Live medium disks
+        run: bash os/tests/live-disks.sh
