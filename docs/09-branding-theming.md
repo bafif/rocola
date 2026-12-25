@@ -4,9 +4,17 @@
 
 Todo lo que se ve sale de un tema: la app no conoce colores ni archivos de imagen. Un tema es una
 carpeta de `app/assets/themes/` con un `theme.toml` y, si tiene arte, sus imágenes. La rocola trae
-**Ámbar**, el tema por defecto, con sus piezas, sus fuentes y una versión propia para 15 kHz, y
-**Display**, de números de LED de siete segmentos, que todavía no tiene arte y se dibuja sólo con sus
-colores (se elige con `theme = "display"`, ver [07](07-rocola-app.md)).
+cuatro, cada uno de una época de las rocolas ([los videos](https://bafif.github.io/rocola/#temas)):
+
+| Tema | `theme` | Época | Qué lo distingue |
+|------|---------|-------|------------------|
+| **Ámbar** (por defecto) | `ambar` | fines de los 40 | nogal, vidrio iluminado, tubos con burbujas, tarjetas de papel |
+| **Cromo** | `cromo` | mediados de los 50 | esmalte turquesa, cromo, estrellas de cuatro puntas, letra a pincel |
+| **Neón** | `neon` | los 60 y 70 | pared de ladrillo, tubos rojos y celestes, un cartel que parpadea al prender |
+| **Display** | `display` | los 80 | LED de siete segmentos, teclas cuadradas, líneas de barrido, arte de píxeles |
+
+Se inspiran en una época y no en un modelo: el arte es original, sin marcas de fabricantes. A 15 kHz, Ámbar,
+Cromo y Neón usan piezas dibujadas aparte para esa resolución; Display usa las mismas, que ya son de 240 líneas.
 
 ## Estructura
 
@@ -60,20 +68,23 @@ title = { es = "MI ROCOLA", en = "MY JUKEBOX" }
   | `glow` | el cursor y las lámparas |
 
   Si faltan `text_dim` u `on_dark_dim`, se mezclan de su par.
-- **Fuentes**: `marquee` (la marquesina), `strip` (las tarjetas), `body` (el texto) y `digits`
+- **Fuentes**: `marquee` (la marquesina), `title` (el tema que suena; si falta, la de la marquesina), `strip` (las tarjetas), `body` (el texto) y `digits`
   (números y códigos). La que falta usa otra (marquesina → tarjetas → texto; números → texto) y, al
   final, la de SDL. `antialias = false` es para fuentes de píxeles.
 - **Piezas**: imágenes PNG. La que falta se dibuja con los colores. Las que se usan: `cabinet` (el
   gabinete, detrás de todo), `marquee` (la marquesina; el texto no pisa sus cortes de los
   costados), `strip` (el papel de la tarjeta de una canción: la franja la dibuja la rocola, después
   del código), `index` (la de un artista o un álbum; sin ella, `strip` con un marco), `cursor` (la
-  luz alrededor de la tarjeta elegida), `lamp_on` y `lamp_off` (las lámparas) y `tube` (el tubo de
+  luz alrededor de la tarjeta elegida), `tab` (la pestaña detrás del código; sin ella, el código va
+  sobre la tarjeta), `lamp_on` y `lamp_off` (las lámparas) y `tube` (el tubo de
   burbujas; las burbujas las dibuja la rocola).
 - **Efectos**: los parámetros que lee cada pantalla. `chaser = { lamps = 16, step_ms = 120 }` son
   las lámparas bajo la marquesina: cuántas y cuánto dura cada paso cuando corren.
 - **Variantes**: `[variant.lcd]`, `[variant.crt]`, `[variant.crt15]` y `[variant.tv]` se superponen
   a la base según el tipo de pantalla. Una tabla se mezcla clave por clave (`fonts.body` cambia sólo
   esa fuente); una pieza o un efecto se reemplaza entero.
+- **`pixel = true`**: las piezas son arte de píxeles en la grilla de 240 líneas: se agrandan sólo por
+  múltiplos enteros (al doble en 480 líneas, al triple en 720) y sin suavizar.
 - **`safe_area`**: el margen de cada lado, como fracción de la pantalla; sin él, el del tipo de
   pantalla.
 - **`[branding] title`**: el texto de la marquesina, uno solo (`title = "BAR PEPE"`) o uno por
@@ -119,6 +130,14 @@ se enciende en un segundo (en `apagado`, ya prendida).
 8 en `suave` y quietas en `apagado`. En esos cuadros se mandan a la pantalla sólo los tubos y la
 fila de lámparas.
 
+Otros efectos que un tema puede pedir:
+
+- `scanlines = 0.22`: oscurece esa parte de una de cada dos líneas de 240, como un monitor viejo. No va en
+  el panel del operador ni con `effects = "apagado"`; a 15 kHz y en un TV se deja en 0: ahí las hace el tubo.
+- `sign = "neon"`: el título de la marquesina tiene alrededor una luz del color `accent`.
+- `ignite = "parpadeo"`: al prender, la marquesina parpadea antes de quedar encendida.
+- `keys = "cuadradas"`: los botones de la leyenda son teclas y no tapas redondas.
+
 ## Herramientas
 
 - `make theme-check [THEME=ambar]` (o `python -m rocola.theme check <tema>`): para cada tipo de pantalla,
@@ -131,12 +150,21 @@ fila de lámparas.
 - `make theme-shots THEME=ambar`: una captura de cada pantalla en cada tipo de pantalla, en
   `out/shots/<tema>/`, con música de mentira (`app/tools/fake-mpd.py`): la biblioteca con varios
   artistas y, en `<tipo>-songs.png`, con uno solo, para ver las tarjetas de canción.
+- `make theme-videos [THEME=neon]`: filma la rocola con cada tema, desde que prende hasta que suena una
+  canción, y deja los videos de la página y las animaciones del README en `landing/video/` (y en inglés en
+  `landing/en/video/`). Dibuja la propia app, con el reloj y la música simulados. Necesita `ffmpeg`.
 
 ## Cambiar de tema
 
 El tema activo se elige con `theme` en `/etc/rocola/rocola.toml` (o con la variable
 `ROCOLA_THEME`), con el nombre de una carpeta de `themes/`. Se pueden tener varios temas y elegir
-uno en cada instalación (ver [07](07-rocola-app.md)).
+uno en cada instalación (ver [07](07-rocola-app.md)). Por ejemplo, para Neón:
+
+```toml
+theme = "neon"
+```
+
+El cambio se ve al reiniciar la rocola. En el sistema en vivo no se guarda: dura hasta apagar.
 
 ## Logo
 

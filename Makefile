@@ -104,6 +104,13 @@ theme-check: ## Revisa contraste, letras con tilde y archivos de los temas: make
 theme-shots: ## Capturas de cada pantalla en cada tipo de pantalla: make theme-shots THEME=ambar
 	app/tools/theme-shots.sh $(or $(THEME),ambar) $(OUT)/shots
 
+.PHONY: theme-videos
+theme-videos: ## Filma la rocola con cada tema (necesita ffmpeg): los videos de la landing y del README
+	cd app && for t in $(or $(THEME),ambar cromo neon display); do \
+		uv run --quiet python tools/theme-video.py $$t ../landing/video es || exit 1; \
+		uv run --quiet python tools/theme-video.py $$t ../landing/en/video en || exit 1; \
+	done
+
 .PHONY: os-test
 os-test: ## Tests de los scripts del SO que corren sin root (import de música, EDID, config de video, discos del live)
 	bash os/tests/music-import.sh

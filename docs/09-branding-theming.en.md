@@ -4,9 +4,18 @@
 
 Everything on screen comes from a theme: the app knows no colors and no image files. A theme is a
 folder in `app/assets/themes/` with a `theme.toml` and, if it has artwork, its images. The jukebox
-ships with **Ámbar**, the default theme, with its pieces, its fonts and a version of its own for
-15 kHz, and **Display**, with seven-segment LED numbers, which has no artwork yet and is drawn with
-its colors alone (chosen with `theme = "display"`, see [07](07-rocola-app.en.md)).
+ships with four, each from an era of jukeboxes ([the videos](https://bafif.github.io/rocola/en/#themes)):
+
+| Theme | `theme` | Era | What sets it apart |
+|-------|---------|-----|--------------------|
+| **Ámbar** (default) | `ambar` | late 1940s | walnut, lit glass, bubble tubes, paper cards |
+| **Cromo** | `cromo` | mid 1950s | teal enamel, chrome, four-pointed stars, brush lettering |
+| **Neón** | `neon` | 1960s and 70s | a brick wall, red and light blue tubes, a sign that flickers on |
+| **Display** | `display` | 1980s | seven-segment LEDs, square keys, scanlines, pixel art |
+
+They are inspired by an era and not by a model: the artwork is original, with no maker's marks. At 15 kHz,
+Ámbar, Cromo and Neón use pieces drawn separately for that resolution; Display uses the same ones, which are
+240 lines already.
 
 ## Layout
 
@@ -60,13 +69,14 @@ title = { es = "MI ROCOLA", en = "MY JUKEBOX" }
   | `glow` | the cursor and the lamps |
 
   If `text_dim` or `on_dark_dim` is missing, it is mixed from its pair.
-- **Fonts**: `marquee` (the marquee), `strip` (the cards), `body` (the text) and `digits` (numbers
+- **Fonts**: `marquee` (the marquee), `title` (the song playing; without it, the marquee's), `strip` (the cards), `body` (the text) and `digits` (numbers
   and codes). A missing one uses another (marquee → cards → text; numbers → text) and, last, SDL's
   own. `antialias = false` is for pixel fonts.
 - **Pieces**: PNG images. A missing one is drawn with the colors. The ones in use: `cabinet` (the
   cabinet, behind everything), `marquee` (the marquee; the text keeps off its side cuts), `strip`
   (the paper of a song's card: the jukebox draws the stripe, after the code), `index` (an artist's
-  or an album's; without it, `strip` in a frame), `cursor` (the light around the chosen card) and
+  or an album's; without it, `strip` in a frame), `cursor` (the light around the chosen card),
+  `tab` (the tab behind the code; without it, the code goes on the card) and
   `lamp_on` and `lamp_off` (the lamps) and `tube` (the bubble tube; the jukebox draws the
   bubbles).
 - **Effects**: the parameters each screen reads. `chaser = { lamps = 16, step_ms = 120 }` are the
@@ -74,6 +84,8 @@ title = { es = "MI ROCOLA", en = "MY JUKEBOX" }
 - **Variants**: `[variant.lcd]`, `[variant.crt]`, `[variant.crt15]` and `[variant.tv]` are laid over
   the base according to the kind of display. A table is merged key by key (`fonts.body` changes only
   that font); a piece or an effect is replaced whole.
+- **`pixel = true`**: the pieces are pixel art on the 240-line grid: they are enlarged by whole numbers
+  only (twice at 480 lines, three times at 720) and never smoothed.
 - **`safe_area`**: the margin on each side, as a fraction of the screen; without it, the display
   kind's own.
 - **`[branding] title`**: the marquee text, a single one (`title = "BAR PEPE"`) or one per language;
@@ -119,6 +131,14 @@ on a TV and at 15 kHz. A variant can also change the pieces: Ámbar's `crt15` on
 with `completo`, 8 with `suave`, and still with `apagado`. Those frames send to the screen only the
 tubes and the row of lamps.
 
+Other effects a theme can ask for:
+
+- `scanlines = 0.22`: darkens every other line of 240 by that much, like an old monitor. Not on the operator
+  panel nor with `effects = "apagado"`; at 15 kHz and on a TV it is left at 0: the tube makes them there.
+- `sign = "neon"`: the marquee's title has a light around it, in the `accent` color.
+- `ignite = "parpadeo"`: on starting, the marquee flickers before it stays lit.
+- `keys = "cuadradas"`: the buttons of the legend are square keys and not round caps.
+
 ## Tools
 
 - `make theme-check [THEME=ambar]` (or `python -m rocola.theme check <theme>`): for each kind of
@@ -131,12 +151,21 @@ tubes and the row of lamps.
 - `make theme-shots THEME=ambar`: a screenshot of every screen on every kind of display, in
   `out/shots/<theme>/`, with made-up music (`app/tools/fake-mpd.py`): the library with many
   artists and, in `<kind>-songs.png`, with only one, to see the song cards.
+- `make theme-videos [THEME=neon]`: films the jukebox in each theme, from lighting up to playing a song, and
+  leaves the page's videos and the README's animations in `landing/en/video/` (and in Spanish in
+  `landing/video/`). The app itself draws them, with a pretend clock and music. Needs `ffmpeg`.
 
 ## Changing the theme
 
 The active theme is set with `theme` in `/etc/rocola/rocola.toml` (or with the `ROCOLA_THEME`
 variable), with the name of a folder in `themes/`. You can have several themes and pick one for each
-installation (see [07](07-rocola-app.en.md)).
+installation (see [07](07-rocola-app.en.md)). For example, for Neón:
+
+```toml
+theme = "neon"
+```
+
+The change shows when the jukebox restarts. The live system does not save it: it lasts until power-off.
 
 ## Logo
 
