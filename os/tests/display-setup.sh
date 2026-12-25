@@ -65,6 +65,21 @@ new_root "$KMS_CMDLINE nomodeset" 16
 run_setup "16 bpp"
 grep -q 'DefaultDepth 16' <<<"$CONFIG" || fail "16 bpp: no DefaultDepth 16"
 
+# --- BIOS with a framebuffer Xorg's fbdev cannot use (24 bpp) or none at all: vesa
+new_root "$KMS_CMDLINE nomodeset" 24
+run_setup "BIOS, 24 bpp"
+expect "BIOS, 24 bpp" vesa 0
+new_root "$KMS_CMDLINE nomodeset"
+rm -r "$ROOT/sys/class/graphics/fb0"
+run_setup "BIOS, no framebuffer"
+expect "BIOS, no framebuffer" vesa 0
+
+# --- the same under UEFI: never vesa, which refuses to run there
+new_root "$KMS_CMDLINE nomodeset" 24
+mkdir -p "$ROOT/sys/firmware/efi"
+run_setup "UEFI, 24 bpp"
+expect "UEFI, 24 bpp" fbdev 0
+
 # --- KMS entry with the GPU driver already loaded: no wait
 new_root "$KMS_CMDLINE"
 : >"$ROOT/dev/dri/card0"

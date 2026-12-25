@@ -59,8 +59,18 @@ wait_for_gpu_driver() {
 #    'fbdev' sobre el framebuffer del firmware (efifb en UEFI, vesafb en BIOS).
 #    No dejamos que Xorg autodetecte, porque puede elegir 'vesa', que se niega a
 #    correr bajo UEFI ("Refusing to run on UEFI") y tumba el servidor X.
+#  - Sin KMS, por BIOS y con un framebuffer que fbdev no puede usar (no hay /dev/fb0, o
+#    es de 24 bpp, que Xorg 21 no acepta): 'vesa', que le pide el modo a la BIOS de la
+#    placa. Es el único caso en que se usa: ahí fbdev falla siempre.
+FB_BPP="$(cat "$ROOT/sys/class/graphics/fb0/bits_per_pixel" 2>/dev/null || true)"
 wait_for_gpu_driver
-if [ -e "$GPU_NODE" ]; then DRIVER=modesetting; else DRIVER=fbdev; fi
+if [ -e "$GPU_NODE" ]; then
+    DRIVER=modesetting
+elif [ ! -d "$ROOT/sys/firmware/efi" ] && { [ -z "$FB_BPP" ] || [ "$FB_BPP" = 24 ]; }; then
+    DRIVER=vesa
+else
+    DRIVER=fbdev
+fi
 
 device_section() {
     echo 'Section "Device"'
@@ -70,7 +80,7 @@ device_section() {
     # tira "Unable to find a valid framebuffer device" sobre efifb y crashea X.
     [ "$DRIVER" = fbdev ] && echo '    Option "fbdev" "/dev/fb0"'
     echo 'EndSection'
-    echo "rocola-display-setup: driver de video = $DRIVER $( [ "$DRIVER" = modesetting ] && echo '(KMS)' || echo '(sin KMS -> fbdev)')" >&2
+    echo "rocola-display-setup: driver de video = $DRIVER $( [ "$DRIVER" = modesetting ] && echo '(KMS)' || echo '(sin KMS)')" >&2
 }
 
 # Con fbdev, Xorg tiene que usar EXACTAMENTE el formato de píxel del framebuffer del
@@ -78,15 +88,14 @@ device_section() {
 # sobre 32 bpp; sobre un framebuffer de 16 bpp X muere con "FBIOPUT_VSCREENINFO
 # succeeded but modified mode" / "AddScreen/ScreenInit failed". Con 24 bpp no hay
 # arreglo de este lado (Xorg 21 no acepta fbbpp 24): por eso GRUB pide 32 o 16 bpp por
-# BIOS (image/build-image.sh). Con KMS (modesetting) el driver elige el modo.
+# BIOS (image/build-image.sh), y si igual queda en 24 se usa 'vesa' (ver arriba). Con KMS (modesetting) el driver elige el modo.
 screen_section() {
     [ "$DRIVER" = fbdev ] || return 0
-    local bpp depth
-    bpp="$(cat "$ROOT/sys/class/graphics/fb0/bits_per_pixel" 2>/dev/null || true)"
+    local bpp="$FB_BPP" depth
     case "$bpp" in
         16) depth=16 ;;
         8)  depth=8 ;;
-        24) echo "rocola-display-setup: framebuffer de 24 bpp: Xorg/fbdev no lo soporta; probá la entrada de GRUB KMS" >&2
+        24) echo "rocola-display-setup: framebuffer de 24 bpp: Xorg/fbdev no lo soporta por UEFI; probá la entrada de GRUB KMS" >&2
             return 0 ;;
         *)  return 0 ;;   # 32 bpp (lo que Xorg usa por defecto) o desconocido
     esac
@@ -154,7 +163,7 @@ case "$MODE" in
             while read -r conn name; do
                 echo "rocola-display-setup: EDID de ${name:-un monitor sin nombre} en $conn -> Xorg toma los modos de ahí"
             done <<<"$edids"
-        elif [ "$DRIVER" = fbdev ]; then
+        elif [ "$DRIVER" != modesetting ]; then
             echo "rocola-display-setup: sin KMS no hay EDID que leer; el modo es el que dejó el firmware"
         else
             echo "rocola-display-setup: sin EDID útil; VGA seguro. Si usás CRT 15 kHz, poné MODE=crt15 en $CONF"

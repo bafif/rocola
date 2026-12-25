@@ -41,6 +41,8 @@ boot → rocola-display-setup
 - The boot menu's default entry, "Rocola", boots with `nomodeset`: Xorg uses `fbdev` on the firmware's
   framebuffer, which works without the video card's driver. The resolution is the one GRUB leaves (for
   example 800×600, at 32 or 16 bits of color).
+- If a BIOS boot has no framebuffer, or a 24-bit one, which Xorg can't use with `fbdev`, the jukebox uses
+  `vesa`, which asks the card's own BIOS for the mode. That driver doesn't work under UEFI and isn't used there.
 - "Rocola — GPU / CRT 15 kHz (KMS)" loads the video card's driver and Xorg uses `modesetting`: it takes
   the monitor's resolution, and it's the one 15 kHz needs.
 - With that entry, `rocola-display-setup` waits for the video card's driver to finish loading before

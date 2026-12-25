@@ -40,6 +40,8 @@ arranque → rocola-display-setup
 - La entrada por defecto del menú de arranque, «Rocola», arranca con `nomodeset`: Xorg usa `fbdev`
   sobre el framebuffer del firmware, que anda sin el driver de la placa. La resolución es la que deja
   GRUB (por ejemplo 800×600, con 32 o 16 bits de color).
+- Si por BIOS no hay framebuffer o es de 24 bits, que Xorg no puede usar con `fbdev`, la rocola usa
+  `vesa`, que le pide el modo a la BIOS de la placa. Por UEFI ese driver no anda y no se usa.
 - «Rocola — GPU / CRT 15 kHz (KMS)» carga el driver de la placa y Xorg usa `modesetting`: toma la
   resolución del monitor, y es la que hace falta para 15 kHz.
 - Con esa entrada, `rocola-display-setup` espera a que se termine de cargar el driver de la placa
