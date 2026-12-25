@@ -390,7 +390,11 @@ class Skin:
                 (start, h // 2 - band // 2, w - right // 2 - start, band),
             )
         line = self.fit_size(max(10, h * 3 // 10), text_w, "strip")
-        if subtitle:
+        if kind == "strip" and not subtitle:  # above the stripe, which would cross it out
+            line = self.shrink_to(line, h // 2 - band // 2 - 1, "strip")
+            top = self.render(title, line, "ink", "strip", text_w)
+            layer.blit(top, (x, max(0, h // 2 - band // 2 - 1 - top.get_height())))
+        elif subtitle:
             line = self.shrink_to(line, inner * 11 // 20, "strip")
             small = self.shrink_to(max(10, h // 4), inner - self.line_height(line, "strip"))
             small = min(small, line)  # the second line never bigger than the title

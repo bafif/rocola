@@ -166,3 +166,19 @@ def test_a_flat_glow_draws_plain_lamps_over_their_pieces(screen, tmp_path):
     skin = make_skin(tmp_path, pieces + '[effects]\nglow = "plano"\n')
     skin.lamps(screen, lamp, [True])
     assert rgb(screen, lamp.center) == (0xFF, 0xC0, 0x00)  # a flat lamp in the glow color
+
+
+def test_a_song_without_artist_is_not_crossed_out(screen, tmp_path):
+    """The title sits above the stripe, never under it, also when there is no second line."""
+    skin = make_skin(tmp_path)
+    for size in ((340, 80), (130, 46)):
+        w, h = size
+        with_title = skin._card(size, "A1", "Signos", "", "strip")
+        empty = skin._card(size, "A1", "", "", "strip")
+        rows = [
+            y
+            for y in range(h)
+            if any(with_title.get_at((x, y)) != empty.get_at((x, y)) for x in range(w))
+        ]
+        band = max(2, h // 10)
+        assert rows and max(rows) < h // 2 - band // 2
