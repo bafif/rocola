@@ -41,4 +41,7 @@ Para publicar el Release (requiere 'gh' autenticado):
     "${OUT_DIR}/${ISO_NAME}" \\
     "${OUT_DIR}/SHA256SUMS.txt" \\
     --title "Rocola ${VERSION}" --notes-file <(...)
+
+La landing (landing/index.html y landing/en/index.html) enlaza la ISO por versión: cambiala
+ahí y publicá el Release antes de subir ese cambio.
 EOF
