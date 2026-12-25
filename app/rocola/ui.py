@@ -483,6 +483,10 @@ class NowPlayingScene(JukeboxScene):
             seconds = self._turned
         return self._record.index(seconds, self.skin.rpm())
 
+    def restyle(self) -> None:
+        """The theme changed: the record was drawn with the old one."""
+        self._record = None
+
     def _record_for(self, diameter: int):
         """The record with this song's cover as its label, built once per song and size."""
         data = self.app.state.get("cover") if self.app.state.get("song") else None
@@ -579,7 +583,7 @@ _STATES = {"play": "status.play", "pause": "status.pause", "stop": "status.stop"
 
 class MenuScene(PanelScene):
     # Each option's label is the catalog's "menu.<option>".
-    OPTIONS = ["audio", "info", "inputtest", "update", "language", "install", "back"]
+    OPTIONS = ["audio", "info", "inputtest", "update", "theme", "language", "install", "back"]
 
     def __init__(self, app):
         super().__init__(app)
@@ -619,6 +623,9 @@ class MenuScene(PanelScene):
         elif key == "update":
             self.app.mpd_safe(lambda c: c.update())
             self.app.set_scene("library")
+        elif key == "theme":
+            self.notice = None
+            self.app.next_theme()
         elif key == "language":
             self.notice = None
             self.app.change_language(i18n.next_language(i18n.language()))
@@ -626,6 +633,9 @@ class MenuScene(PanelScene):
             self.notice = self.app.launch_installer()
         else:
             self.app.set_scene("library")
+
+    def _label_values(self, key: str) -> dict[str, str]:
+        return {"name": self.app.theme.name} if key == "theme" else {}
 
     def draw(self, surface) -> None:
         h = surface.get_height()
@@ -643,7 +653,7 @@ class MenuScene(PanelScene):
             selected = i == self.index
             tone = "alert" if selected else "normal"
             prefix = "> " if selected else "  "
-            label = prefix + t(f"menu.{key}")
+            label = prefix + t(f"menu.{key}", **self._label_values(key))
             skin.text(
                 surface, label, (area.centerx, y), size, tone, max_width=area.w, align="center"
             )

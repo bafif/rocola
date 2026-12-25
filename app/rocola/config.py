@@ -21,6 +21,11 @@ USER_CONFIG = Path(os.environ.get("ROCOLA_CONFIG", "/etc/rocola/rocola.toml"))
 # What rocola-display-setup was told at install time (MODE=auto|vga|crt15; see docs/05).
 DISPLAY_CONF = Path("/etc/rocola/display.conf")
 
+# The theme chosen in the menu (THEME=<folder>); it wins over rocola.toml's.
+THEME_CONF = Path(os.environ.get("ROCOLA_THEME_CONF", "/etc/rocola/theme.conf"))
+# The bundled themes in the order the menu offers them, by era; any other goes after them.
+THEME_ORDER = ("ambar", "cromo", "neon", "display")
+
 # Kinds of display a theme can have a variant for (docs/09).
 DISPLAYS = ("lcd", "crt", "crt15", "tv")
 
@@ -36,6 +41,23 @@ def _display_from_conf(path: Path) -> str | None:
         if key.strip() == "MODE" and value.strip().strip("'\"") == "crt15":
             return "crt15"
     return None
+
+
+def themes() -> list[str]:
+    """The folders of assets/themes with a theme, in the order the menu goes through them."""
+    found = sorted(p.parent.name for p in (ASSETS_DIR / "themes").glob("*/theme.toml"))
+    known = [name for name in THEME_ORDER if name in found]
+    return known + [name for name in found if name not in known]
+
+
+def saved_theme(path: Path) -> str | None:
+    """THEME= in theme.conf, if it names a theme that is there."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    values = [s.strip()[6:].strip() for s in lines if s.strip().startswith("THEME=")]
+    return values[-1] if values and values[-1] in themes() else None
 
 
 def _parse_res(value: object) -> tuple[int, int] | None:
@@ -152,6 +174,7 @@ class Config:
             for key, val in data.items():
                 if key in known:
                     setattr(cfg, key, _coerce(key, val, getattr(cfg, key)))
+        cfg.theme = saved_theme(THEME_CONF) or cfg.theme  # what was chosen on screen
         # 2) overrides por entorno (prioridad máxima, útil en dev)
         cfg.mpd_host = os.environ.get("ROCOLA_MPD_HOST", cfg.mpd_host)
         cfg.mpd_port = _parse_int(os.environ.get("ROCOLA_MPD_PORT", cfg.mpd_port), cfg.mpd_port)

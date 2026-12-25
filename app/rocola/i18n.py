@@ -71,6 +71,7 @@ CATALOG: dict[str, dict[str, str]] = {
     "menu.inputtest": {"es": "Probar controles", "en": "Test controls"},
     "menu.update": {"es": "Actualizar biblioteca", "en": "Update library"},
     # Both words, so whoever does not read the current language still finds it.
+    "menu.theme": {"es": "Tema: {name}", "en": "Theme: {name}"},
     "menu.language": {"es": "Idioma / Language: Español", "en": "Language / Idioma: English"},
     "menu.install": {"es": "Instalar en disco", "en": "Install to disk"},
     "menu.back": {"es": "Volver", "en": "Back"},
@@ -254,24 +255,28 @@ def detect(
 
 
 def save(lang: str, path: Path | None = None) -> bool:
-    """Rewrite LANGUAGE= in language.conf, keeping its comments. Best-effort, like
+    """Rewrite LANGUAGE= in language.conf (see save_value)."""
+    return save_value(path or LANGUAGE_CONF, "LANGUAGE", lang)
+
+
+def save_value(target: Path, name: str, value: str) -> bool:
+    """Rewrite `name`= in a .conf of /etc/rocola, keeping its comments. Best-effort, like
     audio.conf: the file is rewritten in place because `rocola` owns the file but not
     /etc/rocola, so it cannot replace it."""
-    target = path or LANGUAGE_CONF
     lines: list[str] = []
     found = False
     try:
         if os.path.exists(target):
             with open(target, encoding="utf-8") as fh:
                 for line in fh:
-                    if line.strip().startswith("LANGUAGE="):
+                    if line.strip().startswith(f"{name}="):
                         if not found:
-                            lines.append(f"LANGUAGE={lang}\n")
+                            lines.append(f"{name}={value}\n")
                         found = True
                     else:
                         lines.append(line)
         if not found:
-            lines.append(f"LANGUAGE={lang}\n")
+            lines.append(f"{name}={value}\n")
         with open(target, "w", encoding="utf-8") as fh:
             fh.writelines(lines)
     except OSError:

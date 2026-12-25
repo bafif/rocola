@@ -8,7 +8,7 @@ import time
 
 import pygame
 
-from . import i18n, ui
+from . import config, i18n, ui
 from . import input as rin
 from .config import Config
 from .effects import EffectsGovernor
@@ -378,6 +378,23 @@ class RocolaApp:
             return i18n.t("installer.failed")
         self.set_scene("library")
         return None
+
+    # --- theme --------------------------------------------------------------
+    def next_theme(self) -> None:
+        """Dress the jukebox in the next theme at once, and save it (theme.conf) for the next
+        start; the live system forgets it when it is turned off, like everything else."""
+        names = config.themes()
+        if not names:
+            return
+        at = names.index(self.config.theme) if self.config.theme in names else -1
+        self.config.theme = names[(at + 1) % len(names)]
+        self.theme = Theme.load(self.config.theme_dir, self.config.display)
+        self.skin = Skin(self.theme)
+        playing = self.scenes.get("nowplaying")
+        if playing is not None:
+            playing.restyle()
+        i18n.save_value(config.THEME_CONF, "THEME", self.config.theme)
+        self.dirty = True
 
     # --- idioma -----------------------------------------------------------
     def change_language(self, lang: str) -> None:
