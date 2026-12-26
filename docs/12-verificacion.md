@@ -17,13 +17,25 @@ make theme-check   # contraste, letras con tilde y archivos de cada tema
 
 Los tests de la app también revisan que cada texto de pantalla esté en los dos idiomas, que cada
 documento tenga su par en el otro idioma y que no haya enlaces rotos. El CI
-(`.github/workflows/ci.yml`) corre ruff, pytest, shellcheck sobre los scripts y el test del import en
-cada push a `main` y en cada pull request. La imagen no se arma en el CI: es pesada y se arma a mano.
+(`.github/workflows/ci.yml`) corre todo eso menos `make theme-check`, más shellcheck sobre los scripts, en cada push a
+`main` y en cada pull request; el programa se prueba en Linux y en Windows. La imagen no se arma en el CI: es pesada y se
+arma a mano.
 
 ## Probar la imagen en QEMU
 
 ```bash
 make rootfs && make image
+make qemu-test                                   # la imagen, por BIOS y por UEFI, y la instalación en un disco vacío
+image/qemu-test.py live --firmware uefi          # una sola cosa; con --key safe, el modo seguro
+image/qemu-test.py install --firmware bios       # instala y arranca solo desde ese disco
+```
+
+La prueba arranca la imagen, espera a que la rocola abra y conteste a una tecla, y deja las capturas en `out/qemu/`. No
+reemplaza mirarlas, y no cubre el sonido, los pendrives con música ni actualizar.
+
+Para mirar algo a mano:
+
+```bash
 file out/rocola-i386.img                          # ISO 9660 con sector de arranque
 podman run --rm -i rocola-builder \
   sh -c 'cat > /tmp/r.img && xorriso -indev /tmp/r.img -report_el_torito plain' < out/rocola-i386.img
@@ -34,20 +46,14 @@ qemu-system-x86_64 -enable-kvm -m 2048 \
   -drive if=pflash,format=raw,file=/tmp/vars.fd -cdrom out/rocola-i386.img   # por UEFI x64
 ```
 
-`/tmp/vars.fd` es una copia de `OVMF_VARS.fd`; las rutas de OVMF cambian según la distribución. Con
-la entrada por defecto, la rocola llega a pantalla completa con MPD conectado; sin música, lo dice y
-manda al menú para importar canciones.
+`/tmp/vars.fd` es una copia de `OVMF_VARS.fd`; las rutas de OVMF cambian según la distribución. La rocola llega a
+pantalla completa y, sin música propia, muestra las canciones de muestra.
 
-Para no hacerlo a mano, `image/qemu-test.py` arranca la imagen, espera a que la rocola abra y conteste a una tecla, y deja
-las capturas en `out/qemu/`:
+Dos casos piden una opción más, los dos por UEFI:
 
-```bash
-make qemu-test                                   # la imagen, por BIOS y por UEFI, y la instalación en un disco vacío
-image/qemu-test.py live --firmware uefi          # una sola cosa; con --key safe, el modo seguro
-image/qemu-test.py install --firmware bios       # instala y arranca solo desde ese disco
-```
-
-No reemplaza mirar las capturas, y no cubre el sonido, los pendrives con música ni actualizar.
+- **Un pendrive por USB**: `-device usb-ehci`. El USB 3 queda donde un kernel de 32 bits no llega.
+- **Un pendrive Ventoy**: `-device bochs-display`. Con `-vga std`, Ventoy deja la placa simulada inservible antes de
+  cargar la imagen.
 
 ## El instalador, sin intervención
 
@@ -64,65 +70,48 @@ No reemplaza mirar las capturas, y no cubre el sonido, los pendrives con música
 
 ## Qué está probado
 
-En QEMU/KVM, con la ISO de la versión 0.2.0 armada desde el repo:
+En QEMU con KVM, sobre la imagen de la 0.2.0:
 
-- **Arranque desde un pendrive** hecho con el programa, por BIOS, y con el ISO solo, por UEFI x64: menú corto, logo y
-  biblioteca, con la música del mismo pendrive o la de muestra.
-- **Instalar desde la pantalla** en un disco vacío, con las canciones cargadas durante la prueba, y **por la red** con
-  las funciones del programa. El disco arranca solo, por BIOS y por UEFI x64.
-- **Actualizar**: se conservan la música, el tema y las claves de acceso, y no se duplica ninguna canción.
-- **Un segundo pendrive** con 41 canciones: los avisos de la copia, `TEMA01.MP3`, la portada, las fotos que quedan
-  afuera y una clave desconocida, que pide permiso en la pantalla.
-- **Tipo de pantalla**: el cambio a 15 kHz muestra la carta de ajuste y, sin apretar nada, vuelve al anterior.
-- **Modo seguro**: después de dos arranques cortados antes de abrir, el tercero entra solo y queda así.
-- **Sonido**: el saludo de encendido y una canción, medidos en la grabación de QEMU.
-- **Cuando no se puede leer el pendrive**, el mensaje llano en vez del logo.
+| Qué | Qué se comprobó |
+|-----|-----------------|
+| Arrancar del pendrive | menú corto, logo y biblioteca: por BIOS, con un pendrive hecho con el programa y su música; por UEFI x64, con la imagen sola ([BIOS](screenshots/qemu-boot-ui.png), [UEFI](screenshots/qemu-uefi-boot-ui.png)) |
+| Instalar desde la pantalla | en un disco vacío, con las canciones cargadas durante la prueba; el disco arranca solo por BIOS y por UEFI x64 ([BIOS](screenshots/installed-bios-boot-ui.png), [UEFI](screenshots/installed-uefi-boot-ui.png)) |
+| Instalar por la red | con las funciones del programa; el disco arranca igual |
+| Actualizar | quedan la música, el tema y las claves de acceso, y no se duplica ninguna canción |
+| Copiar un segundo pendrive | 41 canciones, `TEMA01.MP3` y la portada; las fotos quedan afuera y una clave desconocida pide permiso ([captura](screenshots/qemu-bios-usb-import.png)) |
+| Tipo de pantalla | el cambio a 15 kHz muestra la carta de ajuste y, sin apretar nada, vuelve al anterior |
+| Modo seguro | después de dos arranques cortados antes de abrir, el tercero entra solo y queda así |
+| Sonido | el saludo de encendido y una canción, medidos en la grabación de QEMU |
+| Un pendrive que no se puede leer | un mensaje llano en lugar del logo |
 
-En QEMU, UEFI pone el USB 3 donde un kernel de 32 bits no llega: ahí se prueba con `-device usb-ehci`.
+Con la 0.1.3 o una anterior, sin repetir todavía en la 0.2.0:
 
-El programa para Windows y Linux tiene sus propios tests (`make pc-test`): el pendrive que arma se revisa con
-`fsck.vfat`. Todavía no se probó en Windows ni grabando un pendrive de verdad.
+| Qué | Qué se comprobó |
+|-----|-----------------|
+| Un pendrive Ventoy (1.1.19, modo normal) | abre por BIOS y por UEFI x64, no se ofrece como destino, y el disco instalado arranca solo |
+| Kernel sin PAE | en vivo, instalado y arrancando del disco, que queda solo con ese kernel |
+| Un disco viejo con MBR y particiones | se instala y arranca por BIOS y por UEFI x64 |
+| Un disco de menos de 14 GB | se rechaza con un mensaje que lo dice |
+| La partición de música dañada | la rocola abre igual y avisa que no hay música |
+| Sin KMS ni framebuffer, por BIOS | abre con el driver `vesa`; con 16 bits de color también se ve |
+| Música precargada en la imagen | aparece sin enchufar nada |
+| El tema elegido en pantalla | sigue después de reiniciar el disco instalado |
+| Un `[keys]` en `rocola.toml` y «Probar controles» | la tecla cambiada hace lo que dice |
 
-De versiones anteriores, también en QEMU, y sin repetir en esta:
+El programa para Windows y Linux tiene sus propios tests, y el pendrive que arma se revisa con `fsck.vfat`.
 
-- **Cambio de tema** desde el menú, en vivo por BIOS y por UEFI; en el disco instalado el tema elegido sigue
-  después de reiniciar.
-- **Arranque en vivo** hasta la rocola a pantalla completa con MPD conectado, con la entrada por
-  defecto: por BIOS (800×600 por VBE, con 32 y con 16 bits de color) y por UEFI x64 (GOP de OVMF,
-  1280×800). Capturas: [BIOS](screenshots/qemu-boot-ui.png) y [UEFI](screenshots/qemu-uefi-boot-ui.png).
-- **Desde un pendrive Ventoy** (1.1.19, modo normal), por BIOS y por UEFI x64: la rocola abre, el
-  instalador se abre desde el menú y no ofrece el pendrive como destino, y el disco arranca solo. En
-  QEMU por UEFI hay que usar `-device bochs-display`: con `-vga std`, Ventoy deja la placa emulada en
-  un modo inservible antes de cargar la ISO.
-- **Sonido**: el tema elegido en pantalla sale por la placa emulada (medido en la grabación de QEMU),
-  en vivo y desde el disco.
-- **Sin KMS ni framebuffer** por BIOS: la rocola abre con el driver `vesa`. Con la entrada KMS abre con
-  `modesetting`.
-- **Kernel sin PAE**: en vivo, instalado y arrancando desde el disco, que queda sólo con ese kernel.
-- **Con la partición de música dañada**, el disco instalado abre igual y avisa que no hay música.
-- **Instalación** a un disco vacío o a uno viejo con MBR y particiones: particiona, clona, instala GRUB para BIOS y UEFI, y el disco
-  arranca solo a la rocola por BIOS y por UEFI, varias veces seguidas
-  ([BIOS](screenshots/installed-bios-boot-ui.png), [UEFI](screenshots/installed-uefi-boot-ui.png)).
-  Un disco de menos de 14 GB se rechaza con un mensaje que lo dice.
-- **Reinstalar conservando la música**: las canciones importadas en el disco siguen en la biblioteca.
-- **Import desde un segundo pendrive**, enchufado al arrancar o con la rocola andando: entra el audio
-  sin importar las mayúsculas (`TEMA01.MP3`) y con sus portadas (al lado de un `Folder.jpg` queda un
-  `cover.jpg`), y quedan afuera las fotos y las carpetas sin audio
-  ([captura](screenshots/qemu-bios-usb-import.png)).
-- **Biblioteca precargada**: con archivos en `os/rootfs-overlay/opt/rocola/music/`, el sistema en vivo
-  los muestra sin enchufar nada.
-- **La app en la imagen**: la navegación por artista y álbum, «Reproduciendo» con la portada, elegir
-  una canción con la cola terminada (suena la elegida), un mapeo de `[keys]` en `rocola.toml` y
-  «Probar controles».
+## Qué falta probar
 
-## En hardware real
+| Qué | Por qué no alcanza con QEMU |
+|-----|-----------------------------|
+| Una PC vieja entera, del pendrive al disco | la placa de video, la BIOS y los discos son los de verdad |
+| Una PC con video AMD integrado | el driver que falla queda afuera, y falta verla con el video por defecto de la 0.2.0 |
+| Un monitor de arcade o una tele de tubo a 15 kHz | depende de la placa y de su driver |
+| Una botonera con su plaquita USB | los botones se probaron con un teclado y con tests |
+| Un parlante Bluetooth | QEMU no tiene Bluetooth |
+| El programa en Windows, grabando un pendrive de verdad | en Windows corren sus tests, no la grabación |
 
-El sistema en vivo arranca en una PC real desde un pendrive con Ventoy. Falta probar:
-
-- El video a 15 kHz en un monitor de arcade o un televisor: depende de la placa y del driver, y QEMU
-  no lo puede comprobar.
-- Un encoder de arcade USB real (el mapeo por teclado está probado en QEMU).
-- El import desde un segundo pendrive, la biblioteca precargada y reinstalar conservando `/music`.
-- Lo que el proyecto busca: una desktop vieja con un monitor de tubo y controles de arcade.
+En una PC real se vio andar el sistema en vivo de una versión anterior, desde un pendrive Ventoy. Si la probás en la tuya,
+contá en [Issues](https://github.com/bafif/rocola/issues) qué PC es, qué placa de video tiene y qué viste.
 
 Siguiente: [13 · Grabar con Rufus](13-rufus-windows.md).

@@ -10,20 +10,32 @@ end.
 ```bash
 make app-test      # the app with pytest, no display or audio (SDL's dummy driver and a fake MPD)
 make app-lint      # ruff
-make os-test       # the OS scripts that run without root (the music import and the EDID reader)
+make os-test       # the OS scripts that run without root (music import, video and disks)
 make pc-test       # the program for Windows and Linux
 make theme-check   # contrast, accented letters and files of every theme
 ```
 
 The app's tests also check that every on-screen text is in both languages, that every document has
 its pair in the other language and that there are no broken links. CI (`.github/workflows/ci.yml`)
-runs ruff, pytest, shellcheck on the scripts and the import test on every push to `main` and every
-pull request. The image isn't built in CI: it's heavy, and it's built by hand.
+runs all of that but `make theme-check`, plus shellcheck on the scripts, on every push to `main` and every pull
+request; the program is tested on Linux and on Windows. The image isn't built in CI: it's heavy, and it's built by
+hand.
 
 ## Trying the image in QEMU
 
 ```bash
 make rootfs && make image
+make qemu-test                                   # the image, via BIOS and UEFI, and installing on an empty disk
+image/qemu-test.py live --firmware uefi          # just one thing; with --key safe, the safe mode
+image/qemu-test.py install --firmware bios       # installs and boots from that disk alone
+```
+
+The test boots the image, waits for the jukebox to open and answer a key, and leaves the pictures in `out/qemu/`. It does
+not replace looking at them, and it does not cover the sound, sticks with music or updating.
+
+To look at something by hand:
+
+```bash
 file out/rocola-i386.img                          # ISO 9660 with a boot sector
 podman run --rm -i rocola-builder \
   sh -c 'cat > /tmp/r.img && xorriso -indev /tmp/r.img -report_el_torito plain' < out/rocola-i386.img
@@ -34,20 +46,14 @@ qemu-system-x86_64 -enable-kvm -m 2048 \
   -drive if=pflash,format=raw,file=/tmp/vars.fd -cdrom out/rocola-i386.img   # UEFI x64
 ```
 
-`/tmp/vars.fd` is a copy of `OVMF_VARS.fd`; the OVMF paths change from one distribution to another.
-With the default entry, the jukebox comes up full screen with MPD connected; with no music, it says so
-and points to the menu to import songs.
+`/tmp/vars.fd` is a copy of `OVMF_VARS.fd`; the OVMF paths change from one distribution to another. The jukebox comes up
+full screen and, with no music of your own, shows the sample songs.
 
-To avoid doing it by hand, `image/qemu-test.py` boots the image, waits for the jukebox to open and answer a key, and
-leaves the pictures in `out/qemu/`:
+Two cases take one more option, both via UEFI:
 
-```bash
-make qemu-test                                   # the image, via BIOS and UEFI, and installing on an empty disk
-image/qemu-test.py live --firmware uefi          # just one thing; with --key safe, the safe mode
-image/qemu-test.py install --firmware bios       # installs and boots from that disk alone
-```
-
-It does not replace looking at the pictures, and it does not cover the sound, sticks with music or updating.
+- **A stick over USB**: `-device usb-ehci`. USB 3 ends up where a 32-bit kernel cannot reach.
+- **A Ventoy stick**: `-device bochs-display`. With `-vga std`, Ventoy leaves the simulated card unusable before it loads
+  the image.
 
 ## The installer, unattended
 
@@ -64,65 +70,48 @@ It does not replace looking at the pictures, and it does not cover the sound, st
 
 ## What is tested
 
-In QEMU/KVM, with the ISO of version 0.2.0 built from the repository:
+In QEMU with KVM, on the 0.2.0 image:
 
-- **Booting from a stick** made with the program, via BIOS, and with the plain ISO, via UEFI x64: the short menu, the
-  logo and the library, with the music of the same stick or the sample music.
-- **Installing from the screen** to an empty disk, with the songs loaded while trying it, and **over the network** with
-  the program's functions. The disk boots on its own, via BIOS and via UEFI x64.
-- **Updating**: the music, the theme and the access keys are kept, and no song is duplicated.
-- **A second stick** with 41 songs: the notices of the copy, `TEMA01.MP3`, the cover, the photos that stay out and an
-  unknown key, which asks for permission on the screen.
-- **Screen type**: switching to 15 kHz shows the test card and, with nothing pressed, goes back to the previous one.
-- **Safe mode**: after two starts cut short before it opened, the third goes in by itself and stays that way.
-- **Sound**: the greeting at the start and a song, measured on QEMU's recording.
-- **When the stick cannot be read**, the plain message instead of the logo.
+| What | What was checked |
+|------|------------------|
+| Booting from the stick | short menu, logo and library: via BIOS, with a stick made with the program and its music; via UEFI x64, with the plain image ([BIOS](screenshots/qemu-boot-ui.png), [UEFI](screenshots/qemu-uefi-boot-ui.png)) |
+| Installing from the screen | on an empty disk, with the songs loaded while trying it; the disk boots on its own via BIOS and via UEFI x64 ([BIOS](screenshots/installed-bios-boot-ui.png), [UEFI](screenshots/installed-uefi-boot-ui.png)) |
+| Installing over the network | with the program's functions; the disk boots the same way |
+| Updating | the music, the theme and the access keys stay, and no song is duplicated |
+| Copying a second stick | 41 songs, `TEMA01.MP3` and the cover; the photos stay out and an unknown key asks for permission ([screenshot](screenshots/qemu-bios-usb-import.png)) |
+| Type of screen | switching to 15 kHz shows the test card and, with nothing pressed, goes back to the previous one |
+| Safe mode | after two starts cut short before it opened, the third goes in by itself and stays that way |
+| Sound | the greeting at the start and a song, measured on QEMU's recording |
+| A stick that cannot be read | a plain message instead of the logo |
 
-In QEMU, UEFI places USB 3 where a 32-bit kernel cannot reach: try it with `-device usb-ehci`.
+With 0.1.3 or an earlier one, not repeated yet on 0.2.0:
 
-The program for Windows and Linux has its own tests (`make pc-test`): the stick it makes is checked with `fsck.vfat`. It
-has not been tried on Windows yet, nor writing a real stick.
+| What | What was checked |
+|------|------------------|
+| A Ventoy stick (1.1.19, normal mode) | it opens via BIOS and via UEFI x64, is not offered as a target, and the installed disk boots on its own |
+| Non-PAE kernel | live, installed and booting from the disk, which keeps only that kernel |
+| An old disk with an MBR and partitions | it installs, and boots via BIOS and via UEFI x64 |
+| A disk under 14 GB | it is rejected with a message that says so |
+| The music partition damaged | the jukebox still opens and says there is no music |
+| Without KMS or a framebuffer, via BIOS | it opens with the `vesa` driver; it also shows at 16 bits of color |
+| Music preloaded in the image | it shows up without plugging anything in |
+| The theme chosen on screen | it is still there after restarting the installed disk |
+| A `[keys]` in `rocola.toml` and "Test controls" | the changed key does what it says |
 
-From earlier versions, also in QEMU, and not repeated on this one:
+The program for Windows and Linux has its own tests, and the stick it makes is checked with `fsck.vfat`.
 
-- **Changing the theme** from the menu, live via BIOS and via UEFI; on the installed disk the chosen theme is still
-  there after a restart.
-- **Live boot** to the full-screen jukebox with MPD connected, with the default entry: via BIOS
-  (800×600 through VBE, at 32 and at 16 bits of color) and via UEFI x64 (OVMF's GOP, 1280×800).
-  Screenshots: [BIOS](screenshots/qemu-boot-ui.png) and [UEFI](screenshots/qemu-uefi-boot-ui.png).
-- **From a Ventoy stick** (1.1.19, normal mode), via BIOS and via UEFI x64: the jukebox opens, the
-  installer opens from the menu and doesn't offer the stick as a target, and the disk boots on its own.
-  In QEMU via UEFI, use `-device bochs-display`: with `-vga std`, Ventoy leaves the emulated card in an
-  unusable mode before it loads the ISO.
-- **Sound**: the song picked on screen comes out of the emulated sound card (measured on QEMU's
-  recording), live and from the disk.
-- **Without KMS or a framebuffer** via BIOS: the jukebox opens with the `vesa` driver. With the KMS entry
-  it opens with `modesetting`.
-- **Non-PAE kernel**: live, installed and booting from the disk, which keeps only that kernel.
-- **With the music partition damaged**, the installed disk still opens and says there is no music.
-- **Installing** to an empty disk or to an old one with an MBR and partitions: it partitions, clones, installs GRUB for BIOS and UEFI, and the
-  disk boots on its own to the jukebox via BIOS and via UEFI, several times in a row
-  ([BIOS](screenshots/installed-bios-boot-ui.png), [UEFI](screenshots/installed-uefi-boot-ui.png)).
-  A disk under 14 GB is rejected with a message that says so.
-- **Reinstalling while keeping the music**: the songs imported on the disk are still in the library.
-- **Importing from a second USB stick**, plugged in at boot or while the jukebox is running: the audio
-  gets in whatever its case (`TEMA01.MP3`) and with its covers (a `cover.jpg` appears next to a
-  `Folder.jpg`), and photos and folders with no audio stay out
-  ([screenshot](screenshots/qemu-bios-usb-import.png)).
-- **Preloaded library**: with files in `os/rootfs-overlay/opt/rocola/music/`, the live system shows
-  them without plugging anything in.
-- **The app on the image**: browsing by artist and album, "Now playing" with the cover, picking a song
-  with the queue finished (the chosen one plays), a `[keys]` mapping in `rocola.toml` and
-  "Test controls".
+## What is left to test
 
-## On real hardware
+| What | Why QEMU is not enough |
+|------|------------------------|
+| A whole old PC, from the stick to the disk | the video card, the BIOS and the disks are real ones |
+| A PC with integrated AMD video | the driver that fails is left out, and it has to be seen with the default video of 0.2.0 |
+| An arcade monitor or a tube TV at 15 kHz | it depends on the card and its driver |
+| A button board with its USB encoder | the buttons were tried with a keyboard and with tests |
+| A Bluetooth speaker | QEMU has no Bluetooth |
+| The program on Windows, writing a real stick | its tests run on Windows, the writing does not |
 
-The live system boots on a real PC from a Ventoy stick. Still to be tried:
-
-- 15 kHz video on an arcade monitor or a TV: it depends on the video card and the driver, and QEMU
-  can't check it.
-- A real USB arcade encoder (the keyboard mapping is tested in QEMU).
-- Importing from a second stick, the preloaded library and reinstalling while keeping `/music`.
-- What the project is for: an old desktop with a CRT and arcade controls.
+On a real PC, the live system of an earlier version was seen working from a Ventoy stick. If you try it on yours, tell us
+in [Issues](https://github.com/bafif/rocola/issues) which PC it is, which video card it has and what you saw.
 
 Next: [13 · Writing with Rufus](13-rufus-windows.en.md).
