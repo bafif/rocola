@@ -30,6 +30,10 @@ os/Containerfile ──build──► OS image ───────export──
 the build stops right there. Then it copies `os/rootfs-overlay/` (configs, systemd units, the app)
 on top of the rootfs.
 
+`make rootfs WITH_MUSIC=1` adds to the image the music in `os/rootfs-overlay/opt/rocola/music/`. Without
+that option it stays out, so a song forgotten there does not end up published (see
+[08](08-music-management.en.md)).
+
 > Why bookworm: Debian 13 (trixie) dropped the i386 kernel/installer. For a **bootable** i386
 > system, bookworm is the right base.
 
@@ -64,22 +68,35 @@ in `os/`, `app/`, `installer/` or `display/`, run `make rootfs` before `make ima
 
 `dd` the image to the USB drive. See [10 · Flashing the USB drive](10-flashing-usb.en.md).
 
-## Published versions (`make release VERSION=vX.Y.Z`)
+## Publishing a release
 
-Copies the image as `out/release/rocola-i386-<version>.iso` and writes its `SHA256SUMS.txt`: those are
-the two files uploaded to each GitHub release. The `.iso` extension is so Windows, Rufus and Ventoy
-recognize it; the content is the same `.img`.
+A GitHub release has three files: the image, `Rocola.exe` and `SHA256SUMS.txt`, with the sums of the
+other two. The number lives in `app/rocola/__init__.py`, and it is changed before building the image.
+
+1. `make release VERSION=vX.Y.Z` copies the image as `out/release/rocola-i386-<version>.iso` and writes
+   its `SHA256SUMS.txt`. The `.iso` extension is so Windows, Rufus and Ventoy recognize it; the content is
+   the same `.img`.
+2. GitHub's `desktop` workflow (`.github/workflows/desktop.yml`) builds `Rocola.exe`. It is run by hand on
+   the commit of the release.
+3. Download `Rocola.exe` next to the image and redo the sums in that folder:
+
+   ```bash
+   sha256sum rocola-i386-*.iso Rocola.exe > SHA256SUMS.txt
+   ```
+
+4. Create the release on GitHub with its notes and the three files.
+5. Only then push to `main` the change to `landing/` with the new link. The page publishes itself on every
+   change, and its download button names the release.
 
 ## Quick check
 
 ```bash
 file out/rocola-i386.img          # ISO 9660 / boot sector (isohybrid)
 xorriso -indev out/rocola-i386.img -report_el_torito plain   # BIOS + UEFI entries
-
-# Test in QEMU (the image is a bootable ISO; use it as a cdrom):
-qemu-system-i386 -cdrom out/rocola-i386.img -m 2048                                   # BIOS
-qemu-system-x86_64 -bios /usr/share/ovmf/OVMF.fd -cdrom out/rocola-i386.img -m 2048   # UEFI x64
+make qemu-test                    # boots it in QEMU via BIOS and UEFI, and tries the installation
 ```
+
+The details of that test, and how to do it by hand, are in [12 · Verification](12-verificacion.en.md).
 
 > The `.img` is a hybrid ISO: it boots just the same when written to a USB drive with `dd`
 > (`dd if=…img of=/dev/sdX`).

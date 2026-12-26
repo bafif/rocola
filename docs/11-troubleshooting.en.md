@@ -22,8 +22,8 @@ the builder is usually missing `xorriso`/`mtools`/`grub-pc-bin`/`grub-efi-amd64-
 `image/Containerfile.builder`). It doesn't need `--privileged` or `/dev`.
 
 **The image ends up huge**
-Check for preloaded music in `os/rootfs-overlay/opt/rocola/music/` and clean the apt caches in the
-Containerfile (`rm -rf /var/lib/apt/lists/*`).
+It is around 650 MiB. If it is much bigger and you built it with `WITH_MUSIC=1`, it is the music in
+`os/rootfs-overlay/opt/rocola/music/`.
 
 ## Boot
 

@@ -22,8 +22,8 @@ suele faltar `xorriso`/`mtools`/`grub-pc-bin`/`grub-efi-amd64-bin` en el builder
 `image/Containerfile.builder`). No necesita `--privileged` ni `/dev`.
 
 **La imagen queda enorme**
-Revisá música precargada en `os/rootfs-overlay/opt/rocola/music/` y limpiá cachés de apt en el
-Containerfile (`rm -rf /var/lib/apt/lists/*`).
+Ronda los 650 MiB. Si pesa mucho más y la armaste con `WITH_MUSIC=1`, es la música de
+`os/rootfs-overlay/opt/rocola/music/`.
 
 ## Arranque
 

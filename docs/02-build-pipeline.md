@@ -29,6 +29,10 @@ Xorg, MPD, SDL2/pygame, los kernels `linux-image-686-pae` y `linux-image-686` (e
 PAE), `live-boot`, GRUB, etc. Si un initrd queda sin `live-boot`, el build se corta ahí. Luego
 copia `os/rootfs-overlay/` (configs, systemd units, la app) sobre el rootfs.
 
+`make rootfs WITH_MUSIC=1` suma a la imagen la música que haya en `os/rootfs-overlay/opt/rocola/music/`.
+Sin esa opción queda afuera, para que una canción olvidada ahí no termine publicada (ver
+[08](08-music-management.md)).
+
 > Por qué bookworm: Debian 13 (trixie) discontinuó el kernel/instalador i386. Para un sistema i386
 > **booteable**, bookworm es la base correcta.
 
@@ -63,22 +67,35 @@ Resultado: `out/rocola-i386.img`, ISO híbrida booteable por BIOS y por UEFI x64
 
 `dd` de la imagen al pendrive. Ver [10 · Grabar el pendrive](10-flashing-usb.md).
 
-## Versiones publicadas (`make release VERSION=vX.Y.Z`)
+## Publicar una versión
 
-Copia la imagen como `out/release/rocola-i386-<versión>.iso` y escribe su `SHA256SUMS.txt`: son los
-dos archivos que se suben a cada versión de GitHub. La extensión `.iso` es para que Windows, Rufus y
-Ventoy la reconozcan; el contenido es el mismo `.img`.
+Una versión de GitHub tiene tres archivos: la imagen, `Rocola.exe` y `SHA256SUMS.txt`, con la suma de
+los dos primeros. El número va en `app/rocola/__init__.py`, y se cambia antes de armar la imagen.
+
+1. `make release VERSION=vX.Y.Z` copia la imagen como `out/release/rocola-i386-<versión>.iso` y
+   escribe su `SHA256SUMS.txt`. La extensión `.iso` es para que Windows, Rufus y Ventoy la reconozcan;
+   el contenido es el mismo `.img`.
+2. El flujo `desktop` de GitHub (`.github/workflows/desktop.yml`) arma `Rocola.exe`. Se corre a mano
+   sobre el commit de la versión.
+3. Bajá `Rocola.exe` al lado de la imagen y rehacé las sumas en esa carpeta:
+
+   ```bash
+   sha256sum rocola-i386-*.iso Rocola.exe > SHA256SUMS.txt
+   ```
+
+4. Creá la versión en GitHub con sus notas y los tres archivos.
+5. Recién entonces subí a `main` el cambio de `landing/` con el enlace nuevo. La página se publica sola
+   con cada cambio, y su botón de descarga nombra la versión.
 
 ## Verificación rápida
 
 ```bash
 file out/rocola-i386.img          # ISO 9660 / boot sector (isohybrid)
 xorriso -indev out/rocola-i386.img -report_el_torito plain   # entradas BIOS + UEFI
-
-# Probar en QEMU (la imagen es una ISO booteable; usar como cdrom):
-qemu-system-i386 -cdrom out/rocola-i386.img -m 2048                                   # BIOS
-qemu-system-x86_64 -bios /usr/share/ovmf/OVMF.fd -cdrom out/rocola-i386.img -m 2048   # UEFI x64
+make qemu-test                    # la arranca en QEMU por BIOS y por UEFI, y prueba la instalación
 ```
+
+El detalle de esa prueba, y cómo hacerla a mano, está en [12 · Verificación](12-verificacion.md).
 
 > El `.img` es una ISO híbrida: bootea igual grabada con `dd` a un pendrive (`dd if=…img of=/dev/sdX`).
 

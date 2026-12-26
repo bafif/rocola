@@ -81,10 +81,8 @@ sudo cmp -n $(stat -c%s out/rocola-i386.img) out/rocola-i386.img /dev/sdb && ech
 
 ## Testing without hardware (QEMU)
 
-```bash
-qemu-system-i386 -hda out/rocola-i386.img -m 2048                                   # BIOS
-qemu-system-x86_64 -bios /usr/share/ovmf/OVMF.fd -hda out/rocola-i386.img -m 2048   # UEFI x64
-```
+`make qemu-test` boots it on a simulated PC, via BIOS and UEFI, and tries the installation. How to do it by hand
+is in [12 · Verification](12-verificacion.en.md).
 
 ## Booting on the old PC
 
