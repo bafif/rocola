@@ -65,6 +65,21 @@ def mark_ok() -> None:
         pass
 
 
+def _is_new(copy: dict) -> bool:
+    """Whether the end of this copy is still to be told: the app also opens again on its own
+    (another type of screen), and it was already said."""
+    if copy.get("state") == "copying" or "id" not in copy:
+        return True
+    told, this = RUN / "import-told", str(copy["id"])
+    try:
+        if told.exists() and told.read_text(encoding="utf-8") == this:
+            return False
+        told.write_text(this, encoding="utf-8")
+    except OSError:
+        pass
+    return True
+
+
 class Watch:
     """The status files that changed since they were last looked at."""
 
@@ -83,5 +98,7 @@ class Watch:
         for name in self.NAMES:
             data = read(name)
             if data and data != self._seen.get(name):
-                self._seen[name] = out[name] = data
+                self._seen[name] = data
+                if name != "import" or _is_new(data):
+                    out[name] = data
         return out

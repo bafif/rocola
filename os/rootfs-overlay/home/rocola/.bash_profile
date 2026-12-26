@@ -38,6 +38,7 @@ case "$(tty)" in
             if [ "$recent" -ge 5 ]; then
                 # El logo del arranque pudo dejar la consola en modo gráfico (KDSETMODE, KD_TEXT).
                 python3 -c 'import fcntl; fcntl.ioctl(0, 0x4B3A, 0)' 2>/dev/null
+                printf '\033[?25h'
                 clear
                 echo
                 if [ "$(rocola-lang 2>/dev/null)" = es ]; then
@@ -66,6 +67,12 @@ case "$(tty)" in
             else
                 { tail -n 9 "$starts" 2>/dev/null; echo "$now"; } >"$starts.new" \
                     && mv -f "$starts.new" "$starts"
+                # Xorg tarda unos segundos en abrir, con el logo a la vista: mientras, que la app
+                # se vaya leyendo del pendrive o del disco, y así aparece enseguida.
+                (cd /opt/rocola && PYTHONPATH=. SDL_VIDEODRIVER=dummy python3 -c 'import rocola.app'
+                 cat assets/themes/*/*.{toml,png}) >/dev/null 2>&1 &
+                # Que no se asome texto de la consola si la pantalla se reabre (cambio de señal).
+                printf '\033[H\033[2J\033[?25l'
                 # NO pasar 'vt1' explícito: startx ya detecta la vt del login y, como la
                 # sesión del autologin queda activa en seat0, logind le entrega input+DRM.
                 # Forzar 'vt1' provocaba "xf86OpenConsole: Switching VT failed".

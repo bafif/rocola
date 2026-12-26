@@ -61,6 +61,7 @@ openssh-server
 
 # --- Logo durante el arranque ---
 plymouth                   # muestra el logo desde que arranca el kernel hasta que abre la app
+zstd                       # initramfs más chico: la BIOS lo lee entero en cada arranque
 
 # --- Servidor gráfico (mínimo) ---
 xserver-xorg-core

@@ -1,0 +1,43 @@
+#!/bin/sh
+# The system could not be found: say so in plain words above the emergency console. Plymouth's
+# own script, which runs first, takes the boot logo away.
+if [ "$1" = prereqs ]; then
+    echo plymouth
+    exit 0
+fi
+lang=es from=disk
+for word in $(cat /proc/cmdline); do
+    case "$word" in
+        rocola.lang=en | rocola.splash=en) lang=en ;;
+        boot=live) from=stick ;;
+    esac
+done
+printf '\033[2J\033[H\n'
+case "$lang-$from" in
+    es-stick)
+        echo "  LA ROCOLA NO PUDO LEER EL PENDRIVE"
+        echo
+        echo "  Apagala, enchufá el pendrive en otro puerto y prendela de nuevo."
+        echo "  Si vuelve a pasar, grabalo otra vez o probá con otro."
+        ;;
+    es-disk)
+        echo "  LA ROCOLA NO PUDO LEER SU DISCO"
+        echo
+        echo "  Apagala, esperá diez segundos y prendela de nuevo."
+        echo "  Si vuelve a pasar, sacale una foto a esta pantalla."
+        ;;
+    en-stick)
+        echo "  THE JUKEBOX COULD NOT READ THE STICK"
+        echo
+        echo "  Turn it off, plug the stick into another port and turn it on again."
+        echo "  If it happens again, write it once more or try another one."
+        ;;
+    *)
+        echo "  THE JUKEBOX COULD NOT READ ITS DISK"
+        echo
+        echo "  Turn it off, wait ten seconds and turn it on again."
+        echo "  If it happens again, take a photo of this screen."
+        ;;
+esac
+printf '\n\n'
+[ "$lang" = es ] && echo "  Para quien sepa de computadoras:" || echo "  For someone who knows computers:"

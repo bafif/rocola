@@ -72,7 +72,13 @@ and, under "Advanced options", the non-PAE kernel. Debian's "recovery mode" entr
 password, and root is locked.
 
 In both cases, the logo with "Starting…" shows while it boots (Plymouth, in
-`usr/share/plymouth/themes/rocola`) and stays until the jukebox opens.
+`usr/share/plymouth/themes/rocola`) and stays until the jukebox opens: `rocola-logo-off.path` closes it once the app is
+drawn. On the disk it shows earlier, from GRUB (`/etc/grub.d/06_rocola`), because reading the kernel and the initramfs
+is what takes longest on an old PC. That is also why the initramfs leaves out the drivers it has no use for
+(`etc/initramfs-tools/hooks/rocola`).
+
+If the stick or the disk cannot be read, after some two minutes the screen says so in plain words and leaves the
+initramfs console below (`etc/initramfs-tools/scripts/panic/rocola`).
 
 ## If there is no picture, it tries safe mode by itself
 

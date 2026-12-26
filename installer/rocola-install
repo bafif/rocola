@@ -375,6 +375,7 @@ rsync -aHAXx --info=progress2 --no-inc-recursive \
     --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/target \
     --exclude=/music --exclude=/lost+found --exclude='/opt/rocola/music/*' \
     --exclude=/run/live --exclude='/var/cache/apt/archives/*' --exclude=/opt/rocola-samples \
+    --exclude='/var/log/journal/*' --exclude=/var/lib/systemd/random-seed \
     --exclude=/var/lib/rocola-mpd/state --exclude=/var/lib/rocola-mpd/tag_cache \
     / "$T" 2>&3 | copy_progress || rsync_rc=${PIPESTATUS[0]}
 case "$rsync_rc" in
@@ -382,6 +383,8 @@ case "$rsync_rc" in
     23|24) log "rsync terminó con código $rsync_rc (no fatal: archivos volátiles del sistema vivo)";;
     *) die "$(txt "rsync falló (código $rsync_rc)" "rsync failed (code $rsync_rc)")";;
 esac
+
+: > "$T/etc/machine-id" # lo genera el disco en su primer arranque; el del pendrive es otro
 
 # Lo que la persona ya había configurado, encima del sistema nuevo. Los archivos de ajustes son
 # líneas CLAVE=valor y todo el que los lee ignora lo que no entiende, así que uno viejo no

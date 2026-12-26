@@ -5,3 +5,10 @@
 . /usr/share/initramfs-tools/hook-functions
 mkdir -p "$DESTDIR/usr/share/plymouth/themes/rocola"
 cp /usr/share/plymouth/themes/rocola/*.png "$DESTDIR/usr/share/plymouth/themes/rocola/"
+# What an initramfs brings and the jukebox never uses there: the BIOS of an old PC reads it
+# whole at every start, before the logo. The network comes up later, from the system.
+rm -rf "$DESTDIR"/usr/lib/modules/*/kernel/drivers/net "$DESTDIR"/usr/lib/modules/*/kernel/drivers/infiniband
+# Plymouth's hook brings every video driver with its firmware. amdgpu's is as much as all the
+# rest together, and that driver is left out anyway (etc/default/grub.d/rocola.cfg).
+rm -rf "$DESTDIR/usr/lib/firmware/amdgpu"
+find "$DESTDIR/usr/lib/modules/" -name 'amdgpu.ko*' -delete

@@ -34,6 +34,7 @@ READ_ONLY = {
     "exfat": "ro",
     "ntfs": "ro",
 }
+PLUMBING = ("EFI System", "BIOS boot", "Microsoft reserved")  # partitions with nothing of anyone
 SYSTEM_FOLDERS = {
     "$recycle.bin",
     "system volume information",
@@ -112,7 +113,21 @@ def look_at(part: dict) -> dict:
             subprocess.run(["umount", "-l", where], capture_output=True)
 
 
-def describe(disk: dict, look=look_at) -> dict:
+def listing() -> list[dict]:
+    """The disks, each with its partitions inside: lsblk only nests them when NAME is asked for."""
+    fields = "NAME,PATH,TYPE,SIZE,MODEL,VENDOR,SERIAL,FSTYPE,LABEL,PARTTYPENAME"
+    try:
+        return json.loads(run("lsblk", "-Jbo", fields, "-e", "1,2,7,11") or "{}")["blockdevices"]
+    except (ValueError, KeyError):
+        return []
+
+
+def kernel_parts(disk: dict) -> int:
+    """How many partitions the kernel sees on it, whatever lsblk said."""
+    return len(list(Path("/sys/class/block", Path(disk["path"]).name).glob("*/partition")))
+
+
+def describe(disk: dict, look=look_at, kernel=kernel_parts) -> dict:
     parts = [p for p in disk.get("children") or [] if p.get("type") == "part"]
     if not parts and disk.get("fstype"):
         parts = [disk]  # a filesystem on the whole disk
@@ -127,9 +142,13 @@ def describe(disk: dict, look=look_at) -> dict:
         "what": [],
     }
     out["small"] = out["size"] < SMALLEST
+    # Something is there and nobody could look at it: such a disk is never called empty.
+    out["unread"] = kernel(disk) > len(parts) or any(
+        not found and part.get("parttypename") not in PLUMBING for part, found in seen
+    )
     for part, found in seen:
         names = [found["what"]] if found.get("what") else found.get("folders", [])
-        if part.get("parttypename") in ("EFI System", "BIOS boot"):
+        if part.get("parttypename") in PLUMBING:
             continue
         out["what"] += [n for n in names if n not in out["what"]]
     # A jukebox: the same places the installer left its system and its music in.
@@ -141,18 +160,14 @@ def describe(disk: dict, look=look_at) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    fields = "PATH,TYPE,SIZE,MODEL,VENDOR,SERIAL,FSTYPE,LABEL,PARTTYPENAME"
-    try:
-        listed = json.loads(run("lsblk", "-Jbo", fields, "-e", "1,2,7,11") or "{}")
-    except ValueError:
-        listed = {}
+    listed = listing()
     if argv[:1] == ["--id"]:
-        print(next((disk_id(d) for d in listed.get("blockdevices", []) if d["path"] == argv[1]), ""))
+        print(next((disk_id(d) for d in listed if d["path"] == argv[1]), ""))
         return 0
     live = run("rocola-live-disks").split()
     disks = [
         describe(d)
-        for d in listed.get("blockdevices", [])
+        for d in listed
         if d.get("type") == "disk" and d["path"] not in live and int(d.get("size") or 0)
     ]
     OUT.parent.mkdir(parents=True, exist_ok=True)

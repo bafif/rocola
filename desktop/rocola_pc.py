@@ -1225,7 +1225,8 @@ def remote_info(address: str) -> tuple[Jukebox, list[dict]]:
                     size=int(d["size"]),
                     inside=[plain(w) for w in d.get("what", [])],
                     used=int(d.get("used", 0)),
-                    blank=int(d.get("used", 0)) < EMPTY and not d.get("rocola"),
+                    blank=int(d.get("used", 0)) < EMPTY
+                    and not any(d.get(k) for k in ("rocola", "what", "unread")),
                 ),
                 "rocola": d.get("rocola"),
             }

@@ -247,3 +247,18 @@ def test_a_broken_status_file_is_nothing(pc):
     assert system.read("install") == {}
     (system.SYSTEM / "name").write_text("7F\n", encoding="utf-8")
     assert system.short_name() == "7F"
+
+
+def test_the_end_of_a_copy_is_told_once_even_if_the_app_opens_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(system, "RUN", tmp_path)
+    (tmp_path / "import.json").write_text(json.dumps({"id": 7, "state": "done", "new": 3}))
+    assert "import" in system.Watch().news(10.0)
+    assert "import" not in system.Watch().news(10.0)
+    (tmp_path / "import.json").write_text(json.dumps({"id": 8, "state": "done", "new": 1}))
+    assert "import" in system.Watch().news(10.0)
+
+
+def test_a_disk_that_could_not_be_read_is_not_empty():
+    unread = {"used": 0, "what": [], "unread": True}
+    assert not setup.is_empty(unread) and setup.contents(unread) != setup.contents({"used": 0})
+    assert setup.is_empty({"used": 0, "what": [], "unread": False})

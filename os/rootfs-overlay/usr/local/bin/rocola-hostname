@@ -22,6 +22,8 @@ seed() {
     local n
     for n in "$ROOT"/sys/class/net/*; do [ ! -e "$n/device" ] || cat "$n/address"; done 2>/dev/null | sort
 }
+# Al arrancar, la placa puede no haber aparecido todavía: se la espera, o el nombre cambiaría.
+[ -n "$ROOT" ] || udevadm settle --timeout=15 || true
 from="$(seed)"
 [ -n "$from" ] || from="$(cat "$ROOT/sys/class/dmi/id/board_serial" "$ROOT/etc/machine-id" 2>/dev/null || true)"
 short="$(printf '%s' "$from" | sha256sum | cut -c1-2)"

@@ -126,6 +126,16 @@ class RocolaApp:
         self._db_update: str | None = None
         self._last_stats = 0.0
 
+    def _draw_boot_logo(self) -> None:
+        """Keep the boot sign on the screen while the theme loads (seconds on an old PC)."""
+        try:
+            logo = pygame.image.load(str(config.BOOT_LOGO / f"{i18n.language()}.png"))
+        except (OSError, pygame.error):
+            return  # not in the jukebox's system
+        self.screen.fill(config.BOOT_LOGO_BG)
+        self.screen.blit(logo, logo.get_rect(center=self.screen.get_rect().center))
+        pygame.display.flip()
+
     # --- ciclo de vida ----------------------------------------------------
     def run(self) -> None:
         # En el SO la app corre como cliente único de Xorg; en dev, ventana.
@@ -140,6 +150,7 @@ class RocolaApp:
         pygame.display.set_caption("Rocola")
         pygame.mouse.set_visible(False)
         self.clock = pygame.time.Clock()
+        self._draw_boot_logo()
 
         self.theme = Theme.load(self.config.theme_dir, self.config.display)
         self.skin = Skin(self.theme)

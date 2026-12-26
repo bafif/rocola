@@ -29,6 +29,8 @@ def disk_size(size: int) -> str:
 def contents(disk: dict) -> str:
     """What a disk has inside, in words: "Windows, Fotos · 212 GB used"."""
     names = ", ".join(disk.get("what", [])[:4])
+    if disk.get("unread"):
+        names = f"{names}, {t('install.unread')}" if names else t("install.unread")
     if disk.get("used", 0) < EMPTY and "Windows" not in names:
         return names or t("install.empty")
     used = t("install.used", size=megabytes(disk["used"]))
@@ -36,7 +38,8 @@ def contents(disk: dict) -> str:
 
 
 def is_empty(disk: dict) -> bool:
-    return disk.get("used", 0) < EMPTY and not disk.get("rocola") and not disk.get("what")
+    said = (disk.get(k) for k in ("rocola", "what", "unread"))
+    return disk.get("used", 0) < EMPTY and not any(said)
 
 
 class InstallScene(ListScene):
@@ -106,9 +109,10 @@ class InstallScene(ListScene):
         if self.step == "music":
             root = self.app.music_root()
             size = music.size_of(root, [s["file"] for s in self._loaded()])
+            no = "install.music_no_update" if self.mode == "update" else "install.music_no"
             return [
                 ("yes", t("install.music_yes"), megabytes(size)),
-                ("no", t("install.music_no"), ""),
+                ("no", t(no), ""),
             ]
         return []
 

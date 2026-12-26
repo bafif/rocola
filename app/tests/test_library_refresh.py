@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from rocola.app import RocolaApp
+from rocola.ui import LibraryScene
 
 
 class CountingLibrary:
@@ -68,3 +69,24 @@ def test_reads_again_when_a_scan_ends_even_within_the_same_second(app_and_server
     assert lib.refreshes == 2
     poll(app)
     assert lib.refreshes == 2
+
+
+def test_a_player_that_never_answered_is_starting_not_restarting():
+    class Player:
+        up = False
+
+        def all_files(self):
+            if not self.up:
+                raise OSError("no player")
+            return []
+
+    scene = LibraryScene.__new__(LibraryScene)
+    scene.stack = []
+    scene.app = type("App", (), {"mpd": Player()})()
+    scene.refresh()
+    assert scene.error and not scene.heard
+    scene.app.mpd.up = True
+    scene.refresh()
+    scene.app.mpd.up = False
+    scene.refresh()
+    assert scene.error and scene.heard

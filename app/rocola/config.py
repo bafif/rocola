@@ -22,6 +22,10 @@ USER_CONFIG = Path(os.environ.get("ROCOLA_CONFIG", "/etc/rocola/rocola.toml"))
 # What rocola-display-setup found plugged in, at each start (see docs/05).
 DISPLAY_FOUND = Path("/run/rocola-system/display.json")
 
+# The sign shown while the PC starts, one per language (es.png, en.png): see docs/03.
+BOOT_LOGO = Path("/usr/share/plymouth/themes/rocola")
+BOOT_LOGO_BG = (36, 20, 12)  # the same as rocola.script's
+
 # The theme chosen in the menu (THEME=<folder>); it wins over rocola.toml's.
 THEME_CONF = Path(os.environ.get("ROCOLA_THEME_CONF", "/etc/rocola/theme.conf"))
 # The bundled themes in the order the menu offers them, by era; any other goes after them.

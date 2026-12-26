@@ -73,7 +73,13 @@ consola de recuperación y, en «Advanced options», el kernel sin PAE. Las «re
 están apagadas: piden la clave de root, y root está bloqueado.
 
 En los dos casos, mientras arranca se ve el logo con «Prendiendo…» (Plymouth, en
-`usr/share/plymouth/themes/rocola`), que queda hasta que la rocola abre.
+`usr/share/plymouth/themes/rocola`), que queda hasta que la rocola abre: `rocola-logo-off.path` lo cierra con la app
+ya dibujada. En el disco aparece antes, desde GRUB (`/etc/grub.d/06_rocola`), porque leer el kernel y el initramfs es
+lo que más tarda en una PC vieja. Por eso también el initramfs va sin los drivers que ahí no se usan
+(`etc/initramfs-tools/hooks/rocola`).
+
+Si el pendrive o el disco no se pueden leer, después de unos dos minutos la pantalla lo dice en palabras llanas y deja
+abajo la consola del initramfs (`etc/initramfs-tools/scripts/panic/rocola`).
 
 ## Si la imagen no aparece, prueba sola el modo seguro
 

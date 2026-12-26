@@ -6,3 +6,8 @@ Name=en* eth*
 
 [Network]
 DHCP=yes
+
+# Que el router reconozca a la rocola por su placa de red: la misma dirección con el pendrive y
+# ya instalada.
+[DHCPv4]
+ClientIdentifier=mac

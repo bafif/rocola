@@ -245,6 +245,8 @@ class LibraryScene(JukeboxScene):
         ("button", actions.MENU, "legend.menu"),
     ]
 
+    heard = False  # MPD answered at least once since the jukebox was turned on
+
     def __init__(self, app):
         super().__init__(app)
         self.songs: list[dict] = []
@@ -267,6 +269,7 @@ class LibraryScene(JukeboxScene):
         try:
             found = library.without_samples(self.app.mpd.all_files())
             self.songs = [library.fill_in(s) for s in found]
+            self.heard = True
         except Exception as exc:  # noqa: BLE001 - mostrar cualquier fallo en pantalla
             self.songs = []
             self.error = str(exc) or type(exc).__name__
@@ -358,7 +361,8 @@ class LibraryScene(JukeboxScene):
         area = self._frame(surface, where)
 
         if self.error:
-            skin.sign(surface, area, t("library.waiting"), [t("library.waiting_detail")])
+            what = "waiting" if self.heard else "starting"
+            skin.sign(surface, area, t(f"library.{what}"), [t(f"library.{what}_detail")])
             return None
         if not self.songs:
             skin.sign(surface, area, t("library.empty"), [t(key) for key in WELCOME])

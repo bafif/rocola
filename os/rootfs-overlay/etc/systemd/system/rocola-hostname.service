@@ -4,7 +4,7 @@
 # → Xorg crashea → el autologin loopea. Ver /usr/local/bin/rocola-hostname.
 [Unit]
 Description=Rocola — fijar hostname y /etc/hosts (runtime)
-After=local-fs.target
+After=local-fs.target systemd-udev-trigger.service
 Before=systemd-user-sessions.service getty.target network-pre.target nss-lookup.target
 
 [Service]

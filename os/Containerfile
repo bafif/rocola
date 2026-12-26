@@ -97,6 +97,7 @@ COPY --from=switchres /src/copyright /usr/share/doc/switchres/
 # --- Overlay de configuración del SO --------------------------------------
 COPY os/rootfs-overlay/  /tmp/stage/
 RUN set -eux; \
+    rm -f /tmp/stage/opt/rocola-samples/*.md; \
     chmod -R u=rwX,go=rX /tmp/stage; \
     tar -C /tmp/stage --owner=root --group=root -cf /tmp/stage.tar .; \
     tar -C / --no-overwrite-dir -xpf /tmp/stage.tar; \
@@ -107,7 +108,9 @@ RUN set -eux; \
     chmod +x /usr/local/bin/* /opt/rocola-installer/rocola-install /opt/rocola-display/rocola-display-setup \
              /opt/rocola-display/rocola-edid \
              /etc/grub.d/06_rocola /etc/grub.d/11_rocola_noui \
-             /etc/initramfs-tools/hooks/rocola /etc/initramfs-tools/scripts/init-top/rocola-splash; \
+             /etc/initramfs-tools/hooks/rocola /etc/initramfs-tools/scripts/init-top/rocola-splash \
+             /etc/initramfs-tools/scripts/panic/rocola; \
+    sed -i 's/^quiet_boot="0"$/quiet_boot="1"/' /etc/grub.d/10_linux; grep -qx 'quiet_boot="1"' /etc/grub.d/10_linux; \
     ln -sf /opt/rocola-installer/rocola-install   /usr/local/bin/rocola-install; \
     ln -sf /opt/rocola-display/rocola-display-setup /usr/local/bin/rocola-display-setup; \
     install -d -o rocola -g rocola /music /opt/rocola/music; \
@@ -136,7 +139,7 @@ RUN set -eux; \
     ln -sf /lib/systemd/system/multi-user.target /etc/systemd/system/default.target; \
     mkdir -p /etc/systemd/system/multi-user.target.wants; \
     for unit in rocola-hostname.service rocola-display-setup.service rocola-selftest.service \
-                rocola-music-import.service rocola-ssh.service rocola-boot-ok.path \
+                rocola-music-import.service rocola-ssh.service rocola-boot-ok.path rocola-logo-off.path \
                 systemd-networkd.service \
                 bluetooth.service; do \
         if   [ -e "/etc/systemd/system/$unit" ]; then src="/etc/systemd/system/$unit"; \
@@ -193,8 +196,13 @@ RUN set -eux; \
         lsinitramfs "$i" > /tmp/initrd.txt; \
         grep -qx 'scripts/live' /tmp/initrd.txt; \
         grep -q 'plymouth/themes/rocola/en.png' /tmp/initrd.txt; \
+        grep -qx scripts/panic/rocola /tmp/initrd.txt; \
         rm /tmp/initrd.txt; \
     done
+
+# El número que identifica a la máquina lo genera cada una al arrancar (vacío: systemd lo hace);
+# el que dejó la instalación de los paquetes sería el mismo en todas las rocolas.
+RUN : > /etc/machine-id; mkdir -p /var/lib/dbus; ln -sf /etc/machine-id /var/lib/dbus/machine-id
 
 # La imagen no "corre" como contenedor normal: su filesystem es el rootfs del SO.
 CMD ["/bin/bash"]

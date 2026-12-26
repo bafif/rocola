@@ -26,6 +26,11 @@ if findmnt -rn -S "$dev" >/dev/null 2>&1; then
     exit 0
 fi
 
+# A boot partition (the one of this very stick, for instance) never has music.
+case "$(lsblk -dnro PARTTYPE "$dev" 2>/dev/null || true)" in
+    c12a7328-f81f-11d2-ba4b-00a0c93ec93b|0xef) log "$dev is a boot partition, skipping"; exit 0 ;;
+esac
+
 fstype="$(blkid -o value -s TYPE "$dev" 2>/dev/null || true)"
 opts=ro,nosuid,nodev,noexec
 case "$fstype" in

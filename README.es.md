@@ -29,14 +29,15 @@ Bluetooth, y habla español e inglés.
   [podés hacer el tuyo](docs/09-branding-theming.md). [Videos](https://bafif.github.io/rocola/#temas).
 - **Se prueba sin tocar el disco.** El sistema en vivo corre en RAM sobre la imagen de solo lectura del pendrive:
   no se escribe nada en la PC hasta que instalás.
-- **Nunca borra un disco por su cuenta.** El instalador se abre solo desde el menú y solo desde el pendrive; elegís
-  el disco y tipeás una palabra de confirmación. Al reinstalar se puede conservar la música.
+- **Nunca borra un disco por su cuenta.** El instalador se abre solo desde el menú y solo desde el pendrive; muestra
+  qué tiene cada disco y hay que mantener un botón cinco segundos. Al actualizar quedan la música y los ajustes.
 - **Hecha para PCs viejas.** Debian i386 con kernel PAE y uno sin PAE de respaldo, unos 2 GB de RAM, y arranque por
   BIOS (PCs de 32 y de 64 bits) o UEFI x64.
-- **Controles de arcade sin configurar nada.** Los encoders que se presentan como teclado o como joystick andan a la
-  vez, y «Probar controles» muestra qué manda cada botón.
-- **También monitores de tubo.** Monitores VGA y pantallas de arcade o TV de 15 kHz, con modelines fijos; el tipo de
-  monitor se elige una vez, al instalar. Los 15 kHz dependen de la placa de video y su driver.
+- **Alcanzan una palanca y un botón.** Los encoders de arcade que se presentan como teclado o como joystick andan a la
+  vez, y «Configurar botones» los pide de a uno, en la pantalla.
+- **También monitores de tubo.** Monitores VGA y pantallas de arcade o TV de 15 kHz: el tipo de pantalla se elige en
+  el menú y, si la imagen no se ve, vuelve sola a la anterior. Los 15 kHz dependen de la placa de video y su driver.
+- **Para la casa o para un local.** Con fichas o sin fichas, y con un menú corto para los invitados aparte del del dueño.
 - **La música queda.** Precargada en la imagen, o copiada desde un segundo pendrive apenas lo enchufás. En la rocola
   instalada vive en una partición `/music` que sobrevive a las reinstalaciones.
 
@@ -44,19 +45,19 @@ Bluetooth, y habla español e inglés.
 
 Hace falta un pendrive de 1 GB o más (**se borra entero**).
 
-1. Bajá `rocola-i386-<versión>.iso` (unos 671 MiB) y su `SHA256SUMS.txt` de la
-   [última versión](https://github.com/bafif/rocola/releases/latest).
-2. Grabalo en el pendrive:
+**Con el programa para Windows y Linux.** Baja la rocola, la comprueba, la graba y, si querés, le pone tu música:
 
-   | Herramienta | Cómo |
-   |---|---|
-   | Rufus (Windows) | «Escribir en modo Imagen DD» ([paso a paso](docs/13-rufus-windows.md)) |
-   | Ventoy | instalá Ventoy en el pendrive una vez y después copiá el `.iso` adentro |
-   | balenaEtcher | «Flash from file», el `.iso`, el pendrive, «Flash» |
-   | `dd` (Linux) | `sudo dd if=rocola-i386-<versión>.iso of=/dev/sdX bs=4M conv=fsync` |
+- **Windows 10 u 11:** bajá `Rocola.exe` de la [última versión](https://github.com/bafif/rocola/releases/latest) y
+  abrilo.
+- **Linux:** bajá [`rocola_pc.py`](desktop/rocola_pc.py) y corré `python3 rocola_pc.py`; con `--tui`, en la terminal.
 
-En una PC con UEFI, desactivá Secure Boot: el cargador de arranque no está firmado. Cómo comprobar la descarga y el
-pendrive, y cómo probarlo en QEMU: [Grabar el pendrive](docs/10-flashing-usb.md).
+La guía está en [El programa para Windows y Linux](docs/15-programa-pc.md).
+
+**Con otra herramienta.** Bajá `rocola-i386-<versión>.iso` y su `SHA256SUMS.txt` de la misma página y grabalo con
+[Rufus en modo DD](docs/13-rufus-windows.md), Ventoy, balenaEtcher o `dd`: los pasos de cada una están en
+[Grabar el pendrive](docs/10-flashing-usb.md).
+
+En una PC con UEFI, desactivá Secure Boot: el cargador de arranque no está firmado.
 
 ### Armar la imagen
 
@@ -73,14 +74,14 @@ El detalle está en [Pipeline de build](docs/02-build-pipeline.md).
 
 ## Cómo se usa
 
-1. **Arrancá la PC vieja desde el pendrive**, con su menú de arranque o cambiando el orden de arranque. «Rocola» la
-   abre en español; «Rocola — English», en inglés.
-2. **Poné música.** Enchufá un segundo pendrive con canciones: se copian y aparecen en la biblioteca. Con las
-   flechas y Enter te movés y elegís, F10 abre el menú, y los botones de arcade están en
+1. **Arrancá la PC vieja desde el pendrive**, con su menú de arranque o cambiando el orden de arranque. Se abre sola en
+   español; para inglés, elegí «Rocola in English».
+2. **Poné música.** Enchufá un segundo pendrive con canciones: se copian solas y la pantalla avisa cuándo sacarlo.
+   Con las flechas y Enter te movés y elegís; F10 abre el menú. Los botones de arcade están en
    [Controles de arcade](docs/06-arcade-controls.md).
-3. **Instalala.** Enchufá un teclado, abrí el menú y elegí «Instalar en disco». Elegí el idioma y el disco (14 GB o
-   más), tipeá la palabra de confirmación y elegí el tipo de monitor. Sacá el pendrive y reiniciá: desde ahí la PC
-   arranca directo en la rocola.
+3. **Instalala.** Mantené F10, o el botón Menú, tres segundos para abrir los ajustes y elegí «Instalar en disco». Elegí el disco (14 GB o
+   más), confirmá manteniendo el botón y, al terminar, sacá el pendrive: desde ahí la PC arranca directo en la
+   rocola. No hace falta teclado.
 
 ## Estado
 
@@ -97,7 +98,7 @@ El detalle está en [Pipeline de build](docs/02-build-pipeline.md).
 - [Visión general](docs/01-overview.md): objetivos, lo que no busca y glosario.
 - [Pipeline de build](docs/02-build-pipeline.md): del contenedor a la imagen, y los archivos de cada versión.
 - [Arranque y modo en vivo](docs/03-boot-and-live.md): la cadena de arranque, el menú de arranque y la recuperación.
-- [Instalador](docs/04-installer.md): sus pasos, las particiones y el modo desatendido.
+- [Instalador](docs/04-installer.md): sus pasos, las particiones, actualizar y el modo desatendido.
 - [Video](docs/05-display-crt-15khz.md): VGA, monitores de tubo de 15 kHz y el driver de video.
 - [Controles de arcade](docs/06-arcade-controls.md): los botones, cómo reasignarlos y cómo probarlos.
 - [La app](docs/07-rocola-app.md): las pantallas, el idioma, los ajustes y el desarrollo local.
@@ -108,6 +109,7 @@ El detalle está en [Pipeline de build](docs/02-build-pipeline.md).
 - [Verificación](docs/12-verificacion.md): los tests, y qué está probado en QEMU y en hardware real.
 - [Rufus en Windows](docs/13-rufus-windows.md): el modo DD y qué significa cada opción.
 - [Audio](docs/14-audio.md): PipeWire, cómo elegir la salida y Bluetooth.
+- [El programa para Windows y Linux](docs/15-programa-pc.md): preparar el pendrive e instalar por la red.
 
 ## Licencia
 

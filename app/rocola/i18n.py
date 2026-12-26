@@ -52,6 +52,11 @@ CATALOG: dict[str, dict[str, str]] = {
         "es": "Vuelve solo en unos segundos. Si sigue así un minuto, apagá y prendé la rocola.",
         "en": "It comes back by itself in a few seconds. If not, turn the jukebox off and on.",
     },
+    "library.starting": {"es": "Preparando la música", "en": "Getting the music ready"},
+    "library.starting_detail": {
+        "es": "Tarda unos segundos al prender. Si sigue así un minuto, apagá y prendé la rocola.",
+        "en": "It takes a few seconds at the start. If not, turn the jukebox off and on.",
+    },
     "library.play": {"es": "Reproducir todo", "en": "Play it all"},
     "library.mix": {"es": "Mezclar", "en": "Shuffle"},
     # With no music: what to do, step by step
@@ -336,6 +341,7 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "I could not look at the disks. Turn off, turn on and try again.",
     },
     "install.empty": {"es": "vacío", "en": "empty"},
+    "install.unread": {"es": "algo que no pude leer", "en": "something I could not read"},
     "install.used": {"es": "{size} ocupados", "en": "{size} used"},
     "install.small": {"es": "muy chico", "en": "too small"},
     "install.small_detail": {
@@ -364,6 +370,10 @@ CATALOG: dict[str, dict[str, str]] = {
     },
     "install.music_yes": {"es": "Sí, copiarlas al disco", "en": "Yes, copy them to the disk"},
     "install.music_no": {"es": "No, empezar sin música", "en": "No, start without music"},
+    "install.music_no_update": {
+        "es": "No, dejar las que ya tiene",
+        "en": "No, leave the ones it has",
+    },
     "install.will_erase": {"es": "Se va a borrar entero.", "en": "It will be erased completely."},
     "install.inside": {"es": "Adentro tiene: {what}", "en": "Inside there is: {what}"},
     "install.will_use_empty": {

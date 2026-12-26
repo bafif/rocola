@@ -1,5 +1,8 @@
 [Unit]
 Description=Rocola — esperar a que la app llegue a la pantalla
+# Desde el pendrive no hay nada que anotar. La condición va también acá: con el servicio
+# salteado y el archivo presente, systemd lo volvería a disparar sin fin.
+ConditionPathExists=/boot/grub/grubenv
 
 [Path]
 PathExists=/run/rocola/ui-ok

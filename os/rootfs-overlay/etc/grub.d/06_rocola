@@ -19,3 +19,17 @@ if [ -z "${rocola_safe}" ]; then
 	fi
 fi
 EOF
+
+# El logo «Prendiendo…» desde que GRUB lee el disco, que en una PC vieja es lo que más tarda. Es
+# el mismo dibujo que sigue mostrando Plymouth. El color deja discreto el «Arrancando…» de GRUB,
+# que no se puede callar, y todavía legible en su consola (Esc y después c).
+lang=$(/usr/local/bin/rocola-lang 2>/dev/null) || lang=es
+logo="/usr/share/rocola/grub-$lang.png"
+if [ -f "$logo" ] && mkdir -p /boot/grub && cp "$logo" /boot/grub/rocola.png; then
+    cat <<'EOF'
+insmod png
+if background_image $prefix/rocola.png; then
+	set color_normal=dark-gray/black
+fi
+EOF
+fi

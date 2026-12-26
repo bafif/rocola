@@ -1,0 +1,7 @@
+[Unit]
+Description=Rocola — cerrar el logo de arranque
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/plymouth quit --retain-splash

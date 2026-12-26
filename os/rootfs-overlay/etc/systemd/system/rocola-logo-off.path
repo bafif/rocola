@@ -1,0 +1,9 @@
+[Unit]
+Description=Rocola — esperar a que la app tape el logo de arranque
+
+[Path]
+PathExists=/run/rocola/ui-ok
+Unit=rocola-logo-off.service
+
+[Install]
+WantedBy=multi-user.target

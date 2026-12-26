@@ -150,8 +150,22 @@ def test_what_would_be_lost_is_said_in_words(probe):
         220,
     )
     assert not out["small"] and "rocola" not in out
-    empty = probe.describe(disk(size=8_000_000_000), None)
-    assert empty["small"] and empty["parts"] == 0
+    empty = probe.describe(disk(size=8_000_000_000), None, lambda d: 0)
+    assert empty["small"] and empty["parts"] == 0 and not empty["unread"]
+
+
+def test_what_could_not_be_looked_at_is_never_called_empty(probe):
+    assert probe.describe(disk(), None, lambda d: 4)["unread"]  # the kernel sees partitions
+    assert probe.describe(disk(part(None, None)), lambda p: {}, lambda d: 1)["unread"]
+    boot = part(None, None, "BIOS boot")
+    assert not probe.describe(disk(boot), lambda p: {}, lambda d: 1)["unread"]
+
+
+@pytest.mark.skipif(not list(Path("/sys/class/block").glob("*/*/partition")), reason="no disks")
+def test_lsblk_says_the_partitions_inside_their_disk(probe):
+    """With this machine's own disks: a made up answer hid that they came apart."""
+    disks = [d for d in probe.listing() if d["type"] == "disk"]
+    assert disks and all(len(d.get("children") or []) >= probe.kernel_parts(d) for d in disks)
 
 
 def test_a_jukebox_is_known_by_its_partitions(probe):
