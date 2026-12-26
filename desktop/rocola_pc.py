@@ -167,6 +167,12 @@ TEXTS = {
         "No diste permiso para escribir en el pendrive.",
         "You did not allow writing to the stick.",
     ),
+    "err.inside": (
+        "{path} está adentro de ese pendrive, y grabarlo lo borra todo. Copiá antes eso a esta "
+        "computadora, o usá otro pendrive.",
+        "{path} is on that same stick, and writing it erases everything. Copy it to this computer "
+        "first, or use another stick.",
+    ),
     "err.changed": (
         "El pendrive elegido ya no es el mismo. Elegilo de nuevo.",
         "The chosen stick is not the same any more. Choose it again.",
@@ -854,6 +860,19 @@ def list_disks() -> list[Disk]:
 # --- writing the stick ---------------------------------------------------------------------------
 
 
+def not_from(disk: Disk, *paths) -> None:
+    """What goes on the stick cannot come from that same stick: it is erased before it is read."""
+
+    def real(path) -> str:
+        return os.path.normcase(os.path.realpath(path))
+
+    for path in paths:
+        for mount in disk.mounts:
+            with contextlib.suppress(ValueError):  # another drive, in Windows
+                if os.path.commonpath([real(mount), real(path)]) == real(mount):
+                    raise Failure(t("err.inside", path=path))
+
+
 def run(*args: str) -> None:
     with contextlib.suppress(OSError, subprocess.SubprocessError):
         subprocess.run(args, capture_output=True, timeout=90, **quiet())
@@ -967,6 +986,7 @@ def do_job(job: dict, report) -> int:
         raise Failure(t("err.changed"))
     if disk.sector != SECTOR:
         raise Failure(t("err.sector", n=disk.sector))
+    not_from(disk, job["iso"], *job["folders"])
     if not check_iso(Path(job["iso"])):
         raise Failure(t("iso.bad"))
     with open_disk(disk) as fd:
@@ -1475,6 +1495,7 @@ class TextProgram:
         folders, keys = self._music(), self._keys()
         size = iso["size"] if isinstance(iso, dict) else iso.stat().st_size
         disk = self._disk(size + 2 * CHUNK)
+        not_from(disk, *folders, *([] if isinstance(iso, dict) else [iso]))
         self._erase(disk, t("home.stick"))
         tell = self.term.report(t("home.stick"), t("dont"))
         if isinstance(iso, dict):
@@ -1833,6 +1854,11 @@ class Window:
             def go() -> None:
                 disk = chosen()
                 if disk and disk.size >= least:
+                    try:
+                        not_from(disk, *folders, *([] if isinstance(iso, dict) else [iso]))
+                    except Failure as exc:
+                        self.message(t("disk"), str(exc))
+                        return
                     self._erase(disk, again, lambda: self._write(disk, iso, folders, keys))
 
             self.foot(self.home, go, extra=[(t("again"), again)])

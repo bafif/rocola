@@ -286,6 +286,22 @@ def test_a_job_for_another_disk_is_refused(monkeypatch, tmp_path):
             pc.do_job(job | wrong, print)
 
 
+@pytest.mark.parametrize("what", ["music", "iso", "link"])
+def test_what_is_on_the_stick_itself_is_refused_before_erasing(monkeypatch, tmp_path, what):
+    stick, here = tmp_path / "stick", tmp_path / "stick 2"  # a name that starts the same
+    (stick / "rock").mkdir(parents=True)
+    here.mkdir()
+    (tmp_path / "link").symlink_to(stick / "rock")
+    disk = pc.Disk("/dev/sdb", "Kingston", 16_000_000_000, mounts=[str(stick)])
+    monkeypatch.setattr(pc, "list_disks", lambda: [disk])
+    monkeypatch.setattr(pc, "open_disk", lambda disk: pytest.fail("it opened it"))
+    iso = fake_iso((stick if what == "iso" else here) / "r.iso")
+    folders = {"music": [str(stick / "rock")], "iso": [], "link": [str(tmp_path / "link")]}[what]
+    with pytest.raises(pc.Failure, match="adentro de ese pendrive"):
+        pc.do_job(pc.stick_job(disk, iso, folders, {}), print)
+    pc.not_from(disk, str(here))
+
+
 def test_adding_to_a_stick_erases_nothing(tmp_path, music):
     root, songs = music
     stick = tmp_path / "stick"
