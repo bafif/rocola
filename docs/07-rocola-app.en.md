@@ -112,11 +112,14 @@ pygame function has to be tested on the ISO.
 The jukebox speaks Spanish or English. At startup it uses the language saved in
 `/etc/rocola/language.conf`; if there is none, the one from the GRUB entry (`rocola.lang=en` in
 "Rocola in English"), and failing that, the system's: Spanish if the locale (`LANGUAGE`, `LC_ALL`,
-`LC_MESSAGES`, `LANG`) prefers Spanish, English otherwise. The **"Language / Idioma"** menu option
+`LC_MESSAGES`, `LANG`) prefers Spanish, English otherwise. **"Language / Idioma"**, in Settings,
 switches between the two on the spot and saves the choice in that file (on the USB stick it lasts
 until the next reboot, like everything in the live system; on the installed disk it stays). The
-installed disk goes on in the language the jukebox had when installing; the console installer asks for it. The texts live in `app/rocola/i18n.py`; a test fails if
-one of them is missing a language or if an on-screen text is written outside that file.
+installed disk goes on in the language the jukebox had when installing; the console installer asks
+for it.
+
+The texts live in `app/rocola/i18n.py`. A test fails if one of them is missing a language or if an
+on-screen text is written outside that file.
 
 ## Rendering and performance
 
@@ -142,7 +145,7 @@ start because of the configuration.
 |------------------------|---------------------|---------|
 | `mpd_host` | `ROCOLA_MPD_HOST` | `127.0.0.1` |
 | `mpd_port` | `ROCOLA_MPD_PORT` | `6600` |
-| `theme` (the one chosen in the menu wins) | `ROCOLA_THEME` | `ambar` |
+| `theme` (the one chosen in Settings wins) | `ROCOLA_THEME` | `ambar` |
 | `display` (`lcd`, `crt`, `crt15`, `tv`; see [09](09-branding-theming.en.md)) | `ROCOLA_DISPLAY` | the one the system recognizes ([05](05-display-crt-15khz.en.md)); otherwise `lcd` |
 | `effects` (`completo`, `suave`, `apagado`) | `ROCOLA_EFFECTS` | `completo` |
 | `resolution` (`"640x480"` or `[640, 480]`) | `ROCOLA_RES` | native resolution |

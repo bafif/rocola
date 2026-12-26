@@ -49,7 +49,7 @@ Lo hace `rocola-audio-default` al arrancar (dentro de la sesión), leyendo
   `analog`, `hdmi`, `bluez`, o un nombre exacto de `pactl list short sinks`).
 - `VOLUME=80` es el volumen inicial del sink elegido.
 
-La salida que elegís desde el menú de la app se guarda en `audio.conf` (`OUTPUT=<sink>`), así que
+La salida que elegís en Ajustes se guarda en `audio.conf` (`OUTPUT=<sink>`), así que
 sobrevive a un reinicio.
 
 ## En la UI

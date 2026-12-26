@@ -29,7 +29,7 @@ Bluetooth, y habla español e inglés.
   tuyo](docs/09-branding-theming.md). [Videos](https://bafif.github.io/rocola/#temas).
 - **Se prueba sin tocar el disco.** El sistema en vivo corre en RAM sobre la imagen de solo lectura del pendrive:
   no se escribe nada en la PC hasta que instalás.
-- **Nunca borra un disco por su cuenta.** El instalador se abre solo desde el menú y solo desde el pendrive; muestra
+- **Nunca borra un disco por su cuenta.** El instalador se abre a mano, desde Ajustes, y solo en el pendrive; muestra
   qué tiene cada disco y hay que mantener un botón cinco segundos. Al actualizar quedan la música y los ajustes.
 - **Hecha para PCs viejas.** Debian i386 con kernel PAE y uno sin PAE de respaldo, unos 2 GB de RAM, y arranque por
   BIOS (PCs de 32 y de 64 bits) o UEFI x64.

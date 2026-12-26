@@ -47,7 +47,7 @@ rocola session (startx → rocola-session)
   `hdmi`, `bluez`, or an exact name from `pactl list short sinks`).
 - `VOLUME=80` is the initial volume of the chosen sink.
 
-The output you pick from the app's menu is saved to `audio.conf` (`OUTPUT=<sink>`), so it survives a
+The output you pick in Settings is saved to `audio.conf` (`OUTPUT=<sink>`), so it survives a
 reboot.
 
 ## In the UI

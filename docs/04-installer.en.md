@@ -22,8 +22,8 @@ The stick and one button are enough; no keyboard is needed.
 6. The screen shows how far it is and how long is left. When it ends, take the USB stick out and press Choose to
    restart.
 
-The language and the type of screen are the ones the jukebox has at that moment; both can be changed later from the
-menu.
+The language and the type of screen are the ones the jukebox has at that moment; both can be changed later in
+Settings.
 
 ## From another computer
 
@@ -82,10 +82,10 @@ partition and the settings: buttons, speakers (paired Bluetooth ones too), type 
 access keys and the use with coins. If it is cut half way, the music is still there and the installer finds it the
 next time ("there is a half updated jukebox").
 
-## Unattended mode (test / CI)
+## With no questions
 
-To validate the installer without intervention (QEMU/CI), `rocola-install` accepts environment variables that
-replace the TUI prompts:
+`rocola-install` asks on the console only when it is run by hand. The jukebox's screen and the program for Windows and
+Linux give it the answers in a file, with `--answers`. For an automated test they go in environment variables:
 
 ```bash
 ROCOLA_UNATTENDED=1 ROCOLA_TARGET=/dev/sdX \
@@ -95,8 +95,7 @@ ROCOLA_UNATTENDED=1 ROCOLA_TARGET=/dev/sdX \
 `ROCOLA_LANG=en` (or `es`) also sets the language of the installed jukebox; without it, the jukebox
 follows its locale.
 
-It's not used in normal operation: the jukebox menu always launches the interactive flow with confirmation. It's used
-by the test harness (`rocola-selftest.service`, which is only activated with `rocola.selftest` on the kernel command
-line); see [12 · Verification](12-verificacion.en.md).
+That is how `rocola-selftest.service` runs it, which is only activated with `rocola.selftest` on the kernel command
+line (see [12 · Verification](12-verificacion.en.md)).
 
 Next: [05 · VGA and 15 kHz video](05-display-crt-15khz.en.md).

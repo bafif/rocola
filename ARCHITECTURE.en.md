@@ -136,18 +136,19 @@ Details: [docs/06-arcade-controls.en.md](docs/06-arcade-controls.en.md).
 - **The UI** is an MPD client: it shows covers/lists and "now playing", and sends commands.
 - It renders at the monitor's native resolution (320×240/640×480 on a CRT, or higher on VGA/modern).
 - It speaks Spanish or English: it starts in the system's language (or the one from the "Rocola in
-  English" GRUB entry), and the "Language / Idioma" menu option switches it and saves it in
+  English" GRUB entry), and "Language / Idioma", in Settings, switches it and saves it in
   `/etc/rocola/language.conf`.
 
 Details: [docs/07-rocola-app.en.md](docs/07-rocola-app.en.md).
 
 ## 8. Data and persistence
 
-| Partition | FS | Role | Survives reinstall |
+| Partition | FS | Role | When updating |
 |-----------|----|-----|--------------------|
-| ESP | FAT32 | UEFI boot | n/a |
+| BIOSBOOT | none | BIOS boot from a GPT disk | rewritten |
+| ESP | FAT32 | UEFI boot | rewritten |
 | ROOT | ext4 | system (OS clone) | rewritten |
-| DATOS `/music` | ext4 | the music | **yes** |
+| MUSIC `/music` | ext4 | the music | **stays** |
 
 Reinstalling or updating the OS doesn't erase the music.
 

@@ -29,8 +29,8 @@ and Spanish.
   [Videos](https://bafif.github.io/rocola/en/#themes).
 - **Try it without touching the disk.** The live system runs in RAM on top of the stick's read-only image: nothing
   is written to the PC until you install.
-- **It never wipes a disk on its own.** The installer opens only from the menu, and only from the stick; it shows what
-  is on each disk, and a button has to be held for five seconds. Updating keeps the music and the settings.
+- **It never wipes a disk on its own.** The installer opens only by hand, from Settings, and only from the stick; it
+  shows what is on each disk, and a button has to be held for five seconds. Updating keeps the music and the settings.
 - **Made for old PCs.** Debian i386 with a PAE kernel and a non-PAE fallback, about 2 GB of RAM, and boot over BIOS
   (32- and 64-bit PCs) or UEFI x64.
 - **A stick and one button are enough.** Arcade encoders that show up as a keyboard or as a joystick work at the same

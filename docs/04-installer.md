@@ -23,7 +23,7 @@ Se maneja con la palanca y un botón; no hace falta teclado.
    para reiniciar.
 
 El idioma y el tipo de pantalla son los que la rocola tiene en ese momento; los dos se cambian después
-desde el menú.
+en Ajustes.
 
 ## Desde otra computadora
 
@@ -83,10 +83,11 @@ partición `/music` y los ajustes: botones, parlantes (también los Bluetooth em
 pantalla, idioma, tema, nombre, claves de acceso y el uso con fichas. Si se corta a la mitad, la música sigue ahí y
 la próxima vez el instalador la encuentra («quedó una rocola a medio actualizar»).
 
-## Modo desatendido (test / CI)
+## Sin preguntas
 
-Para validar el instalador sin intervención (QEMU/CI), `rocola-install` acepta variables de entorno
-que reemplazan los prompts de la TUI:
+`rocola-install` pregunta en la consola solo si se lo corre a mano. La pantalla de la rocola y el programa
+para Windows y Linux le pasan las respuestas en un archivo, con `--answers`. Para una prueba automática van en
+variables de entorno:
 
 ```bash
 ROCOLA_UNATTENDED=1 ROCOLA_TARGET=/dev/sdX \
@@ -96,8 +97,7 @@ ROCOLA_UNATTENDED=1 ROCOLA_TARGET=/dev/sdX \
 `ROCOLA_LANG=es` (o `en`) fija además el idioma de la rocola instalada; sin ella, queda el de su
 locale.
 
-En uso normal no se usa: el menú de la rocola siempre lanza el flujo interactivo con confirmación.
-Lo usa el arnés de prueba (`rocola-selftest.service`, que solo se activa con `rocola.selftest` en
-la línea de comandos del kernel); ver [12 · Verificación](12-verificacion.md).
+Así lo corre `rocola-selftest.service`, que solo se activa con `rocola.selftest` en la línea de comandos del
+kernel (ver [12 · Verificación](12-verificacion.md)).
 
 Siguiente: [05 · Video VGA y 15 kHz](05-display-crt-15khz.md).

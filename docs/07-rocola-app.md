@@ -112,11 +112,13 @@ reciente de pygame hay que probarlo en la ISO.
 La rocola habla español o inglés. Al arrancar usa el idioma guardado en
 `/etc/rocola/language.conf`; si no hay, el de la entrada de GRUB (`rocola.lang=en` en «Rocola in
 English»), y si tampoco, el del sistema: español si el locale (`LANGUAGE`, `LC_ALL`,
-`LC_MESSAGES`, `LANG`) prefiere español, inglés si no. La opción **«Idioma / Language»** del menú
+`LC_MESSAGES`, `LANG`) prefiere español, inglés si no. La opción **«Idioma / Language»** de Ajustes
 pasa de uno al otro en el momento y lo guarda en ese archivo (en el pendrive dura hasta reiniciar,
-como todo lo del modo live; en el disco instalado queda). El disco instalado sigue en el
-idioma que tenía la rocola al instalar; el instalador de consola lo pregunta. Los textos están en `app/rocola/i18n.py`; un test falla si a uno le falta un idioma o si
-aparece un texto de pantalla escrito fuera de ahí.
+como todo lo del modo live; en el disco instalado queda). El disco instalado sigue en el idioma que
+tenía la rocola al instalar; el instalador de consola lo pregunta.
+
+Los textos están en `app/rocola/i18n.py`. Un test falla si a uno le falta un idioma o si aparece un
+texto de pantalla escrito fuera de ahí.
 
 ## Render y rendimiento
 
@@ -142,7 +144,7 @@ configuración.
 |------------------------|---------------------|---------|
 | `mpd_host` | `ROCOLA_MPD_HOST` | `127.0.0.1` |
 | `mpd_port` | `ROCOLA_MPD_PORT` | `6600` |
-| `theme` (el elegido en el menú manda) | `ROCOLA_THEME` | `ambar` |
+| `theme` (el elegido en Ajustes manda) | `ROCOLA_THEME` | `ambar` |
 | `display` (`lcd`, `crt`, `crt15`, `tv`; ver [09](09-branding-theming.md)) | `ROCOLA_DISPLAY` | el que reconoce el sistema ([05](05-display-crt-15khz.md)); si no, `lcd` |
 | `effects` (`completo`, `suave`, `apagado`) | `ROCOLA_EFFECTS` | `completo` |
 | `resolution` (`"640x480"` o `[640, 480]`) | `ROCOLA_RES` | resolución nativa |
