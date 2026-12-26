@@ -2,23 +2,20 @@
 
 *[English](README.en.md) · Español*
 
-Perfiles de video que `rocola-display-setup` inserta en la config de Xorg.
+`15khz.conf` tiene los modelines de respaldo para monitores de tubo de 15 kHz. La señal la calcula switchres a medida
+del tubo; estos se usan solo si switchres no puede, o si se pide uno por su nombre con `PREFERRED_RES`. Los monitores de
+PC no necesitan ninguno: Xorg toma sus modos del EDID.
 
-- **`15khz.conf`** — modelines para CRT de arcade/TV (15 kHz). Valores de referencia;
-  afinar por monitor (timings y posición varían). Para VGA/moderno no hace falta
-  archivo: Xorg autodetecta por EDID.
+## Cambiar uno
 
-## Afinar un CRT 15 kHz
+Al tocar un modeline hay que revisar dos frecuencias:
 
-1. Arrancar con `MODE=crt15` en `/etc/rocola/display.conf`.
-2. Si la imagen sale corrida/sin sync, ajustar el `Modeline` correspondiente.
-3. Al tocar un modeline, revisar las frecuencias: horizontal = reloj ÷ total horizontal (entre
-   15,0 y 16,5 kHz, lo que `rocola-display-setup` le declara a Xorg) y vertical = horizontal ÷
-   total vertical (el doble si es entrelazado). Un modeline fuera de rango Xorg lo descarta sin
-   avisar. `switchres` los calcula a medida, pero no está en Debian y no viene en la imagen.
+- **Horizontal**: el reloj dividido por el total horizontal. Tiene que quedar entre 15,0 y 16,5 kHz, que es lo que
+  `rocola-display-setup` le declara a Xorg.
+- **Vertical**: la horizontal dividida por el total vertical, y el doble si es entrelazado. Tiene que quedar entre 49 y
+  61 Hz.
 
-## Advertencia de hardware
+Fuera de esos rangos, Xorg descarta el modeline sin avisar.
 
-El 15 kHz requiere **GPU/driver compatibles** con estos modelines por la salida
-analógica (VGA). En hardware no compatible, usar `MODE=vga`. Ver
-[../../docs/05-display-crt-15khz.md](../../docs/05-display-crt-15khz.md).
+Cómo se elige la señal, qué placas la dan y cómo se acomoda la imagen está en
+[Video: monitores, TV y tubos de 15 kHz](../../docs/05-display-crt-15khz.md).

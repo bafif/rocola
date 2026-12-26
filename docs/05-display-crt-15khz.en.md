@@ -42,12 +42,15 @@ The choice is saved in `/etc/rocola/display.conf`:
 | `MODE` | `auto`, `vga`, `crt15`, `tv` |
 | `TV_STANDARD` | `ntsc` (640×480 interlaced at 60 Hz) or `pal` (768×576 interlaced at 50 Hz) |
 | `PREFERRED_RES` | another 15 kHz resolution: `320x240_60`, `640x480i_60`, `384x288_50`, `768x576i_50` |
+| `MONITOR` | the kind of tube switchres works it out for, `arcade_15` for example; `generic_15` by default |
 
 ## Where the 15 kHz signal comes from
 
 [switchres](https://github.com/antonioginer/switchres) works it out for the resolution and the rate asked for. If it
-cannot, the fixed modelines in `display/modelines/15khz.conf` are used. If the picture is off to a side, it is
-adjusted there: every tube is a little different.
+cannot, the fixed modelines in `display/modelines/15khz.conf` are used.
+
+Every tube shows the picture a little differently. If it is off to a side, it is adjusted with the monitor's width and
+position controls, and if that is not enough, with another kind of tube in `MONITOR`.
 
 ## Video driver
 

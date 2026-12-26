@@ -75,7 +75,8 @@ Desde el pendrive, la rocola tiene una identidad nueva en cada arranque y `ssh` 
 **La pantalla queda negra**
 - Desde el pendrive: en el menú, «Si la pantalla queda negra».
 - Desde el disco: apagala y prendela dos veces. A la tercera arranca sola en modo seguro.
-- En una APU de AMD, en general anda sin hacer nada: el driver que falla queda afuera.
+- En un procesador AMD con el video adentro (una APU), el driver que falla en 32 bits queda afuera y se usa la imagen que
+  deja la PC. Si igual queda negra, elegí también «Si la pantalla queda negra».
 
 **Arcade o TV de tubo: «fuera de rango» o rayas**
 - Ajustes → «Tipo de pantalla», con otro monitor enchufado si hace falta. Si la señal nueva no se ve, a los 15
@@ -83,7 +84,8 @@ Desde el pendrive, la rocola tiene una identidad nueva en cada arranque y `ssh` 
 - No todas las placas dan 15 kHz (ver [05](05-display-crt-15khz.md)).
 
 **Imagen corrida en un tubo**
-Se ajusta el modeline en `display/modelines/`; cada tubo varía un poco.
+Se acomoda con los controles de ancho y de posición del monitor. Si no alcanza, probá otro tipo de tubo con
+`MONITOR`, en `/etc/rocola/display.conf` (ver [05](05-display-crt-15khz.md)).
 
 **Un monitor moderno se ve borroso**
 Es el modo seguro, que usa la resolución que deja el firmware. Para volver a probar el normal en el disco:

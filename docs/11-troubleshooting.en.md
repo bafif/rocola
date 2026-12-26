@@ -75,7 +75,8 @@ From the stick, the jukebox has a new identity at each boot and `ssh` will compl
 **The screen stays black**
 - From the stick: in the menu, "If the screen stays black".
 - From the disk: turn it off and on twice. The third time it starts in safe mode by itself.
-- On an AMD APU it usually works as it is: the driver that fails is left out.
+- On an AMD processor with the video inside (an APU), the driver that fails on 32 bits is left out and the picture the PC
+  leaves is used. If it still stays black, choose "If the screen stays black" too.
 
 **Arcade monitor or tube TV: "out of range" or stripes**
 - Settings → "Type of screen", with another monitor plugged in if needed. If the new signal shows nothing, the previous
@@ -83,7 +84,8 @@ From the stick, the jukebox has a new identity at each boot and `ssh` will compl
 - Not every card gives 15 kHz (see [05](05-display-crt-15khz.en.md)).
 
 **The picture is off to a side on a tube**
-Adjust the modeline in `display/modelines/`; every tube is a little different.
+It is adjusted with the monitor's width and position controls. If that is not enough, try another kind of tube with
+`MONITOR`, in `/etc/rocola/display.conf` (see [05](05-display-crt-15khz.en.md)).
 
 **A modern monitor looks blurry**
 That is safe mode, which uses the resolution the firmware leaves. To try the normal one again on the disk:

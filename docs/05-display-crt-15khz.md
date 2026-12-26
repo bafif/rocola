@@ -42,12 +42,15 @@ La elección se guarda en `/etc/rocola/display.conf`:
 | `MODE` | `auto`, `vga`, `crt15`, `tv` |
 | `TV_STANDARD` | `ntsc` (640×480 entrelazado a 60 Hz) o `pal` (768×576 entrelazado a 50 Hz) |
 | `PREFERRED_RES` | otra resolución de 15 kHz: `320x240_60`, `640x480i_60`, `384x288_50`, `768x576i_50` |
+| `MONITOR` | el tipo de tubo con el que switchres hace la cuenta, por ejemplo `arcade_15`; de fábrica, `generic_15` |
 
 ## De dónde sale la señal de 15 kHz
 
 La calcula [switchres](https://github.com/antonioginer/switchres) para la resolución y la frecuencia pedidas. Si no
-puede, se usan los modelines fijos de `display/modelines/15khz.conf`. Si la imagen queda corrida, se ajusta ahí: cada
-tubo varía un poco.
+puede, se usan los modelines fijos de `display/modelines/15khz.conf`.
+
+Cada tubo muestra la imagen un poco distinta. Si queda corrida, se acomoda con los controles de ancho y de posición del
+monitor, y si no alcanza, con otro tipo de tubo en `MONITOR`.
 
 ## Driver de video
 
