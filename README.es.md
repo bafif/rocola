@@ -92,6 +92,7 @@ El detalle está en [Pipeline de build](docs/02-build-pipeline.md).
 - **En hardware real**, el sistema en vivo de una versión anterior arrancó desde un pendrive con Ventoy. Todavía no se
   probaron ahí los 15 kHz en un monitor de tubo, un encoder de arcade ni la instalación. El programa todavía no se
   probó en Windows.
+- **Lo que viene** está en la [hoja de ruta](ROADMAP.md).
 
 ## Más documentación
 

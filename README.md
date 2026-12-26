@@ -92,6 +92,7 @@ Details in [Build pipeline](docs/02-build-pipeline.en.md).
   music, the theme and the keys.
 - **On real hardware**, the live system of an earlier version booted from a Ventoy stick. Not tried there yet: 15 kHz
   on a CRT, an arcade encoder and installing. The program has not been tried on Windows yet.
+- **What comes next** is in the [roadmap](ROADMAP.en.md).
 
 ## More documentation
 
