@@ -110,6 +110,16 @@ y el lugar en ella: con 10 por página, la undécima es B1 (las letras saltean l
 de la Z siguen AA, AB…). No se guarda en ningún lado: sale del orden de la lista y cambia con el
 tipo de pantalla.
 
+Al dibujar las piezas y elegir los colores conviene pensar en la pantalla más difícil:
+
+- **Líneas horizontales** de 2 píxeles o más en `crt15` y en `tv`: una de 1 píxel parpadea en una señal
+  entrelazada.
+- **Brillos** en color plano en esas dos: el fósforo del tubo ya hace el halo.
+- **Arte de 240 líneas** dibujado en su propia grilla. Achicar el de 480 lo deja borroso.
+- **Colores en un TV**: evitar el rojo puro en áreas grandes y el texto de color sobre otro color. Por
+  compuesto el color llega con menos detalle que la luz, así que lo que separa la letra del fondo es la
+  diferencia de luminosidad.
+
 ## Efectos
 
 `effects` en `/etc/rocola/rocola.toml` es `completo`, `suave` o `apagado` (también `full`, `soft`,

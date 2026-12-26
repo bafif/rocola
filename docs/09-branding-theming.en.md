@@ -111,6 +111,16 @@ on it: with 10 a page, the eleventh card is B1 (the letters skip I and O, and af
 AB…). It is not saved anywhere: it comes from the order of the list and changes with the kind of
 display.
 
+When drawing the pieces and choosing the colors it pays to think of the hardest screen:
+
+- **Horizontal lines** of 2 pixels or more on `crt15` and `tv`: a 1-pixel one flickers on an interlaced
+  signal.
+- **Glows** in a flat color on those two: the tube's phosphor already makes the halo.
+- **240-line art** drawn on its own grid. Shrinking the 480 one leaves it blurry.
+- **Colors on a TV**: avoid pure red over large areas and colored text on another color. Over composite,
+  color arrives with less detail than light, so what tells the letter from the background is the
+  difference in brightness.
+
 ## Effects
 
 `effects` in `/etc/rocola/rocola.toml` is `completo`, `suave` or `apagado` (also `full`, `soft`,
