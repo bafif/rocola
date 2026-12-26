@@ -17,7 +17,10 @@ RUN set -eux; \
     git checkout -q FETCH_HEAD; \
     test "$(git rev-parse HEAD)" = "$SWITCHRES_COMMIT"; \
     make all; strip switchres; \
-    ./switchres 640 480 60 --calc --monitor generic_15 | grep -i modeline
+    ./switchres 640 480 60 --calc --monitor generic_15 | grep -i modeline; \
+    printf '%s\n' "Switchres (GPL-2.0-or-later, /usr/share/common-licenses/GPL-2)" \
+        "Copyright 2010-2021 Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse" \
+        "Source: https://github.com/antonioginer/switchres/tree/$SWITCHRES_COMMIT" > copyright
 
 FROM docker.io/i386/debian:bookworm
 
@@ -90,7 +93,7 @@ COPY installer/          /tmp/stage/opt/rocola-installer/
 COPY display/            /tmp/stage/opt/rocola-display/
 COPY samples/            /tmp/stage/opt/rocola-samples/
 COPY --from=switchres /src/switchres /usr/local/bin/switchres
-COPY --from=switchres /src/LICENSE* /usr/share/doc/switchres/
+COPY --from=switchres /src/copyright /usr/share/doc/switchres/
 # --- Overlay de configuración del SO --------------------------------------
 COPY os/rootfs-overlay/  /tmp/stage/
 RUN set -eux; \

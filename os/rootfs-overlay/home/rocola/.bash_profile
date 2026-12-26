@@ -36,6 +36,8 @@ case "$(tty)" in
             now=$(date +%s)
             recent=$(awk -v now="$now" 'now - $1 < 120' "$starts" 2>/dev/null | wc -l)
             if [ "$recent" -ge 5 ]; then
+                # El logo del arranque pudo dejar la consola en modo gráfico (KDSETMODE, KD_TEXT).
+                python3 -c 'import fcntl; fcntl.ioctl(0, 0x4B3A, 0)' 2>/dev/null
                 clear
                 echo
                 if [ "$(rocola-lang 2>/dev/null)" = es ]; then
@@ -55,7 +57,7 @@ case "$(tty)" in
                     echo
                     echo "  For someone who knows computers:"
                 fi
-                echo "    journalctl -b | grep -iE 'startx|Xorg|rocola-session'"
+                echo "    journalctl -b -t startx -t rocola-session"
                 echo "    less /var/log/Xorg.0.log  (~/.local/share/xorg/Xorg.0.log)"
                 echo "    rm $starts; exit"
                 grep -hE '^\[.*\(EE\)' ~/.local/share/xorg/Xorg.0.log /var/log/Xorg.0.log 2>/dev/null \
@@ -67,7 +69,8 @@ case "$(tty)" in
                 # NO pasar 'vt1' explícito: startx ya detecta la vt del login y, como la
                 # sesión del autologin queda activa en seat0, logind le entrega input+DRM.
                 # Forzar 'vt1' provocaba "xf86OpenConsole: Switching VT failed".
-                exec startx /usr/local/bin/rocola-session -- -nolisten tcp
+                # Lo que escriben va al journal (journalctl -t startx), no a la pantalla.
+                exec systemd-cat -t startx startx /usr/local/bin/rocola-session -- -nolisten tcp
             fi
         fi
         ;;
