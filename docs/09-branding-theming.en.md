@@ -102,9 +102,9 @@ Nothing is required: if the theme is missing or broken, the jukebox starts in bl
 | `crt15` | tube over RGB at 15 kHz (arcade or SCART) | 8 % | 10 px | 6 |
 | `tv` | TV over composite, S-Video or a converter | 10 % | 14 px | 6 |
 
-The kind comes from `display` in `/etc/rocola/rocola.toml` (see [07](07-rocola-app.en.md)); if it is
-not there, from `/etc/rocola/display.conf` (`MODE=crt15` is `crt15`), and otherwise it is `lcd`. The
-jukebox doesn't detect the kind of display by itself yet.
+The jukebox works out the kind at each boot, from the screen that is plugged in and what was chosen in "Type of
+screen" ([05](05-display-crt-15khz.en.md)); when it cannot tell, it is `lcd`. To set another one, `display` in
+`/etc/rocola/rocola.toml` (see [07](07-rocola-app.en.md)): it changes how the theme is drawn, not the video signal.
 
 The cards go in two columns, the left one first, top to bottom. Their code is the page and the place
 on it: with 10 a page, the eleventh card is B1 (the letters skip I and O, and after Z come AA,

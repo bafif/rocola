@@ -101,9 +101,9 @@ Nada es obligatorio: si falta el tema o está roto, la rocola arranca en blanco 
 | `crt15` | tubo por RGB a 15 kHz (arcade o SCART) | 8 % | 10 px | 6 |
 | `tv` | TV por compuesto, S-Video o conversor | 10 % | 14 px | 6 |
 
-El tipo sale de `display` en `/etc/rocola/rocola.toml` (ver [07](07-rocola-app.md)); si no está, de
-`/etc/rocola/display.conf` (`MODE=crt15` es `crt15`) y, si no, es `lcd`. La rocola todavía no detecta
-sola el tipo de pantalla.
+El tipo lo reconoce la rocola en cada arranque, según la pantalla enchufada y lo elegido en «Tipo de pantalla»
+([05](05-display-crt-15khz.md)); si no lo puede saber, es `lcd`. Para fijar otro, `display` en
+`/etc/rocola/rocola.toml` (ver [07](07-rocola-app.md)): cambia cómo se dibuja el tema, no la señal de video.
 
 Las tarjetas van en dos columnas, primero la de la izquierda de arriba abajo. Su código es la página
 y el lugar en ella: con 10 por página, la undécima es B1 (las letras saltean la I y la O, y después

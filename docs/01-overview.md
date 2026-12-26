@@ -24,7 +24,8 @@ Un **único pendrive** que:
 - **Cero fricción post-install**: enciende → rocola. Sin teclado/mouse necesarios para el uso diario.
 - **Hardware modesto**: i386, ~2 GB RAM, GPUs viejas, CRT incluido.
 - **Brandeable**: estética propia (logos, colores, fuentes) sin tocar lógica.
-- **Libre**: 100% software libre (MIT).
+- **Libre**: el código de Rocola es software libre (MIT) y corre sobre Debian. La imagen suma el firmware de Debian que
+  no es libre, el que piden muchas placas de video, de red y de sonido para andar.
 
 ## No-objetivos (por ahora)
 

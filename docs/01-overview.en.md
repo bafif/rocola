@@ -25,7 +25,8 @@ A **single USB stick** that:
 - **Zero post-install friction**: power on → jukebox. No keyboard/mouse needed for everyday use.
 - **Modest hardware**: i386, ~2 GB RAM, old GPUs, CRTs included.
 - **Brandable**: its own look (logos, colors, fonts) without touching the logic.
-- **Free**: 100% free software (MIT).
+- **Free**: Rocola's code is free software (MIT) and runs on Debian. The image adds Debian's non-free firmware, which
+  many video, network and sound cards need to work.
 
 ## Non-goals (for now)
 

@@ -70,8 +70,15 @@ en los archivos. MPD solo encuentra `cover.*` escrito así; el import desde USB 
 `COVER.JPG` o parecidos.
 
 No es obligatorio: MPD indexa cualquier carpeta. La UI agrupa por los **tags** (artista, álbum,
-número de pista), no por las carpetas; un tema sin tags aparece con el nombre del archivo, en
-«(sin artista)». Ver [07](07-rocola-app.md).
+título y número de pista) y completa con el lugar del archivo solo lo que falta:
+
+- **Dos carpetas o más**, `Artista/Álbum/01 - Tema.mp3`: la primera es el artista, la última el álbum, y el número
+  de adelante, la pista. Las carpetas de disco (`CD1`, `Disco 2`) y una carpeta general como `Música` no cuentan.
+- **Una sola carpeta**: es el artista.
+- **Un archivo suelto**: el artista y el título salen del nombre, `Artista - Tema.mp3`; si el nombre no trae el
+  artista, el tema queda en «(sin artista)».
+
+Lo que dice el tag manda siempre sobre las carpetas, y los archivos no se modifican. Ver [07](07-rocola-app.md).
 
 ## Re-escanear manualmente
 

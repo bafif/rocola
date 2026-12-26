@@ -69,9 +69,16 @@ in the files. MPD only finds `cover.*` spelled exactly like that; the USB import
 `cover.<ext>` (a hard link, taking up no space) to every folder that only has `Folder.jpg`,
 `COVER.JPG` or similar.
 
-It's not mandatory: MPD indexes any folder. The UI groups by **tags** (artist, album,
-track number), not by folders; a track without tags shows up under its file name, in
-"(no artist)". See [07](07-rocola-app.en.md).
+It's not mandatory: MPD indexes any folder. The UI groups by **tags** (artist, album, title and
+track number) and takes only what is missing from where the file is:
+
+- **Two folders or more**, `Artist/Album/01 - Song.mp3`: the first one is the artist, the last one the album, and the
+  number in front, the track. Disc folders (`CD1`, `Disc 2`) and a general folder such as `Music` do not count.
+- **A single folder**: it is the artist.
+- **A loose file**: the artist and the title come from the name, `Artist - Song.mp3`; if the name has no artist, the
+  song goes to "(no artist)".
+
+What the tag says always wins over the folders, and the files are not changed. See [07](07-rocola-app.en.md).
 
 ## Rescanning manually
 
