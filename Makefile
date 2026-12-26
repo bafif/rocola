@@ -7,6 +7,7 @@
 #   make app-run    # corre la UI de la rocola localmente (dev)
 #   make app-test   # tests de la app (pytest, con uv)
 #   make app-lint   # lint de la app (ruff, con uv)
+#   make pc-test    # tests del programa para Windows y Linux
 #   make os-test    # tests de los scripts del SO (sin root)
 #   make clean      # borra artefactos de build
 
@@ -113,6 +114,15 @@ theme-videos: ## Filma la rocola con cada tema (necesita ffmpeg): los videos de 
 		uv run --quiet python tools/theme-video.py $$t ../landing/video es || exit 1; \
 		uv run --quiet python tools/theme-video.py $$t ../landing/en/video en || exit 1; \
 	done
+
+.PHONY: pc-run
+pc-run: ## Abre el programa para Windows y Linux (desktop/rocola_pc.py)
+	python3 desktop/rocola_pc.py
+
+.PHONY: pc-test
+pc-test: ## Lint y tests del programa para Windows y Linux
+	cd desktop && uv run --project ../app ruff check . && uv run --project ../app ruff format --check . && \
+		uv run --project ../app pytest -q tests
 
 .PHONY: os-test
 os-test: ## Tests de los scripts del SO que corren sin root (import de música, EDID, config de video, discos del live)

@@ -16,7 +16,7 @@ RUN set -eux; \
     git fetch -q --depth 1 https://github.com/antonioginer/switchres.git "$SWITCHRES_COMMIT"; \
     git checkout -q FETCH_HEAD; \
     test "$(git rev-parse HEAD)" = "$SWITCHRES_COMMIT"; \
-    make switchres; strip switchres; \
+    make all; strip switchres; \
     ./switchres 640 480 60 --calc --monitor generic_15 | grep -i modeline
 
 FROM docker.io/i386/debian:bookworm
