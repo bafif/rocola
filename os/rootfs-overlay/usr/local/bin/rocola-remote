@@ -1,0 +1,47 @@
+#!/bin/bash
+# rocola-remote — lo que el programa para Windows y Linux le pide a esta rocola por la red.
+#
+# Lo corre root por SSH, con una clave aceptada en la pantalla (rocola-keys).
+#
+#   rocola-remote info      nombre, versión y discos, en JSON
+#   rocola-remote ring      hace sonar esta rocola, para saber cuál es
+#   rocola-remote install   lee las respuestas (como las de la app) y empieza a instalar
+#   rocola-remote progress  cómo va, en JSON
+#   rocola-remote reboot    al terminar
+set -euo pipefail
+
+SYSTEM=/run/rocola-system
+case "${1:-}" in
+    info)
+        live=false; [ ! -d /run/live/medium ] || live=true
+        disks='{"disks": []}'
+        if [ "$live" = true ]; then
+            systemctl start rocola-disk-probe.service && disks="$(cat "$SYSTEM/disks.json")"
+        fi
+        version="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' /opt/rocola/rocola/__init__.py)"
+        printf '{"rocola": "%s", "version": "%s", "live": %s, "disks": %s}\n' \
+            "$(cat "$SYSTEM/name")" "$version" "$live" "$(sed 's/^{"disks": //; s/}$//' <<<"$disks")"
+        ;;
+    ring)
+        id="$(id -u rocola)"
+        for _ in 1 2 3; do
+            runuser -u rocola -- env XDG_RUNTIME_DIR="/run/user/$id" rocola-start-sound --always || exit 1
+        done
+        ;;
+    install)
+        [ ! -e /run/rocola-installing ] || { echo "already installing" >&2; exit 1; }
+        umask 077
+        { grep -v '^REMOTE=' | head -c 4000; echo; echo REMOTE=yes; } > "$SYSTEM/install.conf"
+        rm -f "$SYSTEM/install.json"
+        systemd-run --quiet --collect --unit=rocola-remote-install \
+            rocola-install --answers "$SYSTEM/install.conf"
+        ;;
+    progress)
+        cat "$SYSTEM/install.json" 2>/dev/null || echo '{"state": "starting", "percent": 0}'
+        ;;
+    reboot) systemctl reboot ;;
+    *)
+        echo "usage: rocola-remote info|ring|install|progress|reboot" >&2
+        exit 2
+        ;;
+esac

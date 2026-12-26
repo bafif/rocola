@@ -1,0 +1,8 @@
+# Acepta, rechaza o saca la clave de acceso por red que la app nombra en
+# /run/rocola/keys.request (ver rocola-keys).
+[Unit]
+Description=Rocola — claves de acceso por red
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/rocola-keys apply

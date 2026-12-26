@@ -1,13 +1,18 @@
 #!/bin/bash
 # rocola-install — instalador guiado: clona el SO de la rocola al disco interno.
 #
-# Disparo manual: menú de la rocola → «Instalar en disco», que arranca
-# rocola-installer.service (corre esto como root en tty8), o `systemctl start
-# rocola-installer` desde una consola. Nunca formatea un disco que no se haya elegido y
-# confirmado. TUI con whiptail: se maneja con teclado (la confirmación se tipea).
+# Nunca formatea un disco que no se haya elegido y confirmado. Las preguntas llegan de tres
+# lados y lo que toca el disco es siempre lo mismo:
+#   - la pantalla «Instalar en disco» de la rocola (palanca y un botón alcanzan) deja las
+#     respuestas en /run/rocola/install.conf y arranca rocola-installer.service, que corre
+#     esto con --answers;
+#   - el programa para Windows y Linux, por la red, con el mismo archivo (rocola-remote);
+#   - una consola: `systemctl start rocola-installer-console`, con whiptail y teclado.
+# Cómo va se escribe en /run/rocola-system/install.json, que la rocola muestra en pantalla.
 #
-# Habla español o inglés: arranca en el idioma de la rocola (rocola-lang) y lo primero
-# que pregunta es el idioma, que queda guardado en el disco instalado.
+# Si en el disco ya hay una rocola, «actualizar» cambia el sistema y conserva la música, los
+# ajustes (controles, parlantes, tipo de pantalla, idioma, tema, nombre), los parlantes
+# Bluetooth emparejados y las claves de acceso.
 #
 # Estrategia de clonado: rsync del sistema en vivo (/) al disco destino, excluyendo
 # dirs volátiles y la propia media de instalación. Particiona BIOSBOOT + ESP + ROOT +
@@ -44,16 +49,57 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 exec 3>>"$LOG"
 
+# --- Respuestas de la app o de la red ----------------------------------------
+# El archivo lo escribe 'rocola', que no es root: se lee una sola vez, sin seguir enlaces, y
+# cada línea tiene que ser una de estas o no se instala nada.
+STATUS=/run/rocola-system/install.json
+ANSWERED=no
+REMOTE=false
+DISK_ID=""
+if [ "${1:-}" = --answers ]; then
+    ANSWERED=yes
+    ROCOLA_UNATTENDED=1
+    if [ -L "${2:?}" ] || [ ! -f "$2" ]; then echo "rocola-install: no answers in $2" >&2; exit 1; fi
+    while IFS='=' read -r key value; do
+        case "$key=$value" in
+            TARGET=*) [[ "$value" =~ ^/dev/[a-z0-9]+(/[a-z0-9]+)?$ ]] && ROCOLA_TARGET="$value" ;;
+            DISK_ID=*) [[ "$value" =~ ^[0-9a-f]{16}$ ]] && DISK_ID="$value" ;;
+            MODE=new) ROCOLA_KEEP_MUSIC=no ;;
+            MODE=update) ROCOLA_KEEP_MUSIC=yes ;;
+            SESSION_MUSIC=yes | SESSION_MUSIC=no) ROCOLA_SESSION_MUSIC="$value" ;;
+            DISPLAY=auto | DISPLAY=vga | DISPLAY=crt15) ROCOLA_DISPLAY="$value" ;;
+            LANG=es | LANG=en) ROCOLA_LANG="$value" UI_LANG="$value" ;;
+            REMOTE=yes) REMOTE=true ;;
+            =) ;;
+            *) echo "rocola-install: bad answer: $key" >&2; exit 1 ;;
+        esac
+    done < <(head -c 4096 -- "$2")
+fi
+
+# progress <estado> <porcentaje> <paso> [error]: lo que muestran la pantalla y el programa.
+STARTED="$(date +%s)"
+progress() {
+    [ -d "${STATUS%/*}" ] || return 0
+    local error
+    error="$(printf '%s' "${4:-}" | tr -d '\\"' | tr -c '[:print:]áéíóúñüÁÉÍÓÚÑÜ¿¡«»' ' ')"
+    printf '{"state": "%s", "percent": %d, "step": "%s", "started": %d, "remote": %s, "error": "%s"}\n' \
+        "$1" "$2" "$3" "$STARTED" "$REMOTE" "$error" > "$STATUS.new"
+    mv -f "$STATUS.new" "$STATUS"
+}
+
 # Modo desatendido (para QEMU/CI/factory): si ROCOLA_UNATTENDED=1 se saltan todos
 # los prompts de whiptail y se leen las respuestas de variables de entorno:
 #   ROCOLA_TARGET=/dev/sdb         (obligatoria)
-#   ROCOLA_KEEP_MUSIC=yes|no       (default no)
+#   ROCOLA_KEEP_MUSIC=yes|no       (default no; yes = actualizar: música y ajustes)
+#   ROCOLA_SESSION_MUSIC=yes|no    (default yes: llevar al disco la música cargada hoy)
 #   ROCOLA_DISPLAY=auto|vga|crt15  (default auto)
 #   ROCOLA_LANG=es|en              (idioma de la rocola instalada; sin él, su locale)
 # Nunca se usa en producción: el menú de la rocola lanza el flujo interactivo.
 UNATTENDED="${ROCOLA_UNATTENDED:-0}"
 
 die() {
+    trap - ERR
+    progress failed 0 "" "$*"
     if [ "$UNATTENDED" = 1 ]; then echo "ERROR: $*  ($(txt ver see) $LOG)" >&2
     else wt --title "$TITLE" --msgbox "ERROR: $*\n\n$(txt Ver See) $LOG" 12 70 || true; fi
     exit 1
@@ -112,7 +158,12 @@ if [ "$UNATTENDED" = 1 ]; then
     is_live_disk "$TARGET" && die "$(txt "ROCOLA_TARGET es la media de instalación" \
         "ROCOLA_TARGET is the installation medium")"
     check_size "$TARGET"
+    if [ "$ANSWERED" = yes ] && { [ -z "$DISK_ID" ] || [ "$(rocola-disk-probe --id "$TARGET")" != "$DISK_ID" ]; }; then
+        die "$(txt "el disco elegido ya no es el mismo; volvé a elegirlo" \
+            "the chosen disk is not the same any more; choose it again")"
+    fi
     KEEP_MUSIC="${ROCOLA_KEEP_MUSIC:-no}"
+    SESSION_MUSIC="${ROCOLA_SESSION_MUSIC:-yes}"
     DISP_MODE="${ROCOLA_DISPLAY:-auto}"
     log "modo desatendido: destino=$TARGET keep_music=$KEEP_MUSIC display=$DISP_MODE"
 else
@@ -138,12 +189,23 @@ else
         20 74 8 "${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3)" || exit 0
     check_size "$TARGET"
 
-    # --- Conservar /music existente ------------------------------------------
+    # --- ¿Ya hay una rocola? --------------------------------------------------
     KEEP_MUSIC=no
-    if wt --title "$TITLE" --yesno "$(txt \
-        "¿Conservar una partición de música existente en $TARGET (si la hay)?" \
-        "Keep an existing music partition on $TARGET (if there is one)?")" 10 70; then
-        KEEP_MUSIC=yes
+    if grep -qx music <<<"$(lsblk -lnpo LABEL "$TARGET" 2>/dev/null)"; then
+        HOW="$(wt --title "$TITLE" --menu "$(txt "En este disco ya hay una rocola." \
+            "There is a jukebox on this disk already.")" 12 70 2 \
+            update "$(txt "Actualizarla: conserva música y ajustes" "Update it: keeps music and settings")" \
+            new "$(txt "Instalar de cero: borra todo" "Install from scratch: erases everything")" \
+            3>&1 1>&2 2>&3)" || exit 0
+        [ "$HOW" != update ] || KEEP_MUSIC=yes
+    fi
+
+    # --- La música cargada mientras se probaba --------------------------------
+    SESSION_MUSIC=no
+    if [ -n "$(find /music -type f -not -path '/music/Muestra/*' -print -quit 2>/dev/null)" ] &&
+        wt --title "$TITLE" --yesno "$(txt "¿Llevar al disco la música cargada durante la prueba?" \
+            "Take the music loaded while trying it to the disk?")" 10 70; then
+        SESSION_MUSIC=yes
     fi
 
     # --- Confirmación tipográfica (anti-borrado) -----------------------------
@@ -181,6 +243,7 @@ trap 'rm -f /run/rocola-installing' EXIT
 trap 'die "$(txt "falló la instalación" "the installation failed") ($(txt ver see) $LOG)"' ERR
 {
 log "=== Instalando en $TARGET (keep_music=$KEEP_MUSIC, display=$DISP_MODE) ==="
+progress running 1 partition
 
 # Particionado: GPT con BIOS-BOOT (ef02) + ESP (FAT32) + ROOT (ext4) + DATOS
 # /music (ext4). La BIOS Boot Partition es OBLIGATORIA para arrancar por BIOS
@@ -207,6 +270,36 @@ if [ "$KEEP_MUSIC" = yes ]; then
             "hay una partición 'music' ($OTHER_MUSIC) en un layout no reconocido; hacé backup y reintentá SIN conservar música" \
             "there is a 'music' partition ($OTHER_MUSIC) in a layout I do not recognize; back it up and try again WITHOUT keeping the music")"
     fi
+fi
+
+# Actualizar: se guarda aparte lo que la persona configuró, antes de formatear el sistema. Va
+# también a la partición de música, que no se toca: si se corta la luz a mitad de camino, al
+# reintentar se encuentra ahí.
+KEPT=/run/rocola-kept
+KEPT_PATHS=(etc/rocola var/lib/bluetooth root/.ssh etc/ssh var/lib/rocola-mpd)
+rm -rf "$KEPT"
+if [ "$KEEP_OK" = yes ]; then
+    log "guardando los ajustes de la rocola instalada"
+    OLD=/run/rocola-old OLD_MUSIC=/run/rocola-old-music
+    mkdir -p "$OLD" "$OLD_MUSIC" "$KEPT"
+    mount "$P_DATA" "$OLD_MUSIC"
+    if [ -d "$OLD_MUSIC/.rocola-kept/etc" ]; then
+        cp -a "$OLD_MUSIC/.rocola-kept/." "$KEPT/"
+    elif mount -o ro,noload "$P_ROOT" "$OLD" 2>&3; then
+        for path in "${KEPT_PATHS[@]}"; do
+            [ -d "$OLD/$path" ] || continue
+            mkdir -p "$KEPT/${path%/*}"
+            cp -a "$OLD/$path" "$KEPT/${path%/*}/"
+        done
+        rm -f "$KEPT"/var/lib/rocola-mpd/tag_cache
+        find "$KEPT/etc/ssh" -type f ! -name 'ssh_host_*' -delete 2>/dev/null || true
+        umount "$OLD"
+        cp -a "$KEPT" "$OLD_MUSIC/.rocola-kept.new"
+        sync
+        mv "$OLD_MUSIC/.rocola-kept.new" "$OLD_MUSIC/.rocola-kept"
+        sync
+    fi
+    umount "$OLD_MUSIC"
 fi
 
 txt "Particionando $TARGET…" "Partitioning $TARGET…"; echo
@@ -243,6 +336,7 @@ for p in "$P_ESP" "$P_ROOT" "$P_DATA"; do
 done
 
 txt "Formateando…" "Formatting…"; echo; log "mkfs"
+progress running 4 format
 mkfs.vfat -F32 -n ESP "$P_ESP"        >&3 2>&1
 mkfs.ext4 -F -L rocola-root "$P_ROOT" >&3 2>&1
 if [ "$KEEP_OK" = yes ]; then
@@ -261,36 +355,60 @@ mount "$P_DATA" "$T/music" || true
 txt "Clonando el sistema (varios minutos; no apagues la PC)…" \
     "Cloning the system (several minutes; do not turn off the PC)…"; echo
 log "rsync /"
+progress running 8 copy
 # Ojo: clonar un sistema vivo hace que rsync devuelva a menudo 24 (archivos que
 # desaparecen durante la copia) o 23 (algún archivo suelto ilegible: sockets,
 # xattrs). Ninguno rompe el clon del SO, así que no deben abortar la instalación
 # (con set -e + trap ERR, cualquier no-cero abortaría). Sólo otros códigos sí.
 rsync_rc=0
-rsync -aHAXx --info=progress2 \
+# rsync dice cómo va en una sola línea que reescribe: de ahí sale el porcentaje (8 a 75).
+copy_progress() {
+    local line last=0 now
+    while IFS= read -r -d $'\r' line || [ -n "$line" ]; do
+        [[ "$line" =~ ([0-9]+)% ]] || { printf '%s\n' "$line" >&3; continue; }
+        now=$((8 + BASH_REMATCH[1] * 67 / 100))
+        [ "$now" -le "$last" ] || { last=$now; progress running "$now" copy; }
+    done
+}
+rsync -aHAXx --info=progress2 --no-inc-recursive \
     --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
     --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/target \
     --exclude=/music --exclude=/lost+found --exclude='/opt/rocola/music/*' \
-    --exclude=/run/live --exclude='/var/cache/apt/archives/*' \
-    / "$T" >&3 2>&1 || rsync_rc=$?
+    --exclude=/run/live --exclude='/var/cache/apt/archives/*' --exclude=/opt/rocola-samples \
+    --exclude=/var/lib/rocola-mpd/state --exclude=/var/lib/rocola-mpd/tag_cache \
+    / "$T" 2>&3 | copy_progress || rsync_rc=${PIPESTATUS[0]}
 case "$rsync_rc" in
     0) ;;
     23|24) log "rsync terminó con código $rsync_rc (no fatal: archivos volátiles del sistema vivo)";;
     *) die "$(txt "rsync falló (código $rsync_rc)" "rsync failed (code $rsync_rc)")";;
 esac
 
-# Música precargada: va a la partición de música, no a ROOT (12 GiB fijos). En el
-# pendrive /music es esa misma carpeta (ver rocola-music-import), así que también viaja
-# lo importado desde un USB durante la sesión en vivo. Solo si la partición no tiene
-# música, como al conservar una: nunca se mezcla con la de otra instalación. Un fallo
-# acá no tira abajo una instalación que ya está escrita.
-PRELOAD=/opt/rocola/music
-if [ -z "$(find "$T/music" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ] \
-   && [ -n "$(find "$PRELOAD" -mindepth 1 -maxdepth 1 ! -name .gitkeep -print -quit 2>/dev/null)" ]; then
-    txt "Copiando la música precargada…" "Copying the preloaded music…"; echo
-    log "música precargada -> /music"
-    rsync -a --no-links --exclude=/.gitkeep "$PRELOAD"/ "$T/music"/ >&3 2>&1 \
-        || log "la copia de la música precargada terminó con código $?"
+# Lo que la persona ya había configurado, encima del sistema nuevo. Los archivos de ajustes son
+# líneas CLAVE=valor y todo el que los lee ignora lo que no entiende, así que uno viejo no
+# rompe una versión nueva.
+if [ -d "$KEPT/etc" ]; then
+    log "devolviendo los ajustes guardados"
+    for path in "${KEPT_PATHS[@]}"; do # de a uno: así las carpetas de arriba siguen como estaban
+        [ ! -d "$KEPT/$path" ] || cp -a "$KEPT/$path" "$T/${path%/*}/"
+    done
 fi
+
+# La música cargada durante la prueba (un pendrive, o la partición de datos del mismo pendrive
+# de arranque) se suma a la que haya; dos canciones distintas con el mismo nombre quedan las
+# dos. La de muestra no va. Un fallo acá no tira abajo una instalación que ya está escrita.
+copy_music() { # <carpeta>
+    PYTHONPATH=/opt/rocola PYTHONDONTWRITEBYTECODE=1 ROCOLA_MUSIC_DIR="$T/music" \
+        ROCOLA_IMPORT_SKIP=Muestra:Pendrive ROCOLA_IMPORT_STATUS=/run/rocola-system/install-music.json \
+        python3 -m rocola.importer "$1" >&3 2>&1 || log "la copia de $1 terminó con código $?"
+}
+rm -f /run/rocola-system/install-music.json
+if [ "$SESSION_MUSIC" = yes ]; then
+    txt "Copiando la música…" "Copying the music…"; echo
+    progress running 76 music
+    copy_music /music
+    [ ! -d /music/Pendrive ] || copy_music /music/Pendrive
+fi
+chown -R rocola:rocola "$T/music" || true
 
 # fstab por UUID. nofail en todo menos la raíz: si la partición de música o la ESP se dañan
 # (es una máquina que se apaga de la llave), la rocola tiene que abrir igual. Sin nofail,
@@ -304,10 +422,16 @@ txt "Generando fstab…" "Writing fstab…"; echo; log "fstab"
     echo "UUID=$(blkid -s UUID -o value "$P_DATA")  /music     ext4  defaults,noatime,nofail,x-systemd.device-timeout=20s  0 2"
 } > "$T/etc/fstab"
 
-# Persistir tipo de monitor
+progress running 86 boot
+# Persistir tipo de monitor (al actualizar queda el que tenía)
 mkdir -p "$T/etc/rocola"
-sed -i "s/^MODE=.*/MODE=$DISP_MODE/" "$T/etc/rocola/display.conf" 2>/dev/null \
-    || echo "MODE=$DISP_MODE" > "$T/etc/rocola/display.conf"
+if [ ! -d "$KEPT/etc" ]; then
+    sed -i "s/^MODE=.*/MODE=$DISP_MODE/" "$T/etc/rocola/display.conf" 2>/dev/null \
+        || echo "MODE=$DISP_MODE" > "$T/etc/rocola/display.conf"
+else
+    DISP_MODE="$(sed -n 's/^MODE=//p' "$T/etc/rocola/display.conf" | tail -n 1)"
+    CHOSEN_LANG="" # manda el que ya había elegido
+fi
 
 # Persistir el idioma elegido (la app y rocola-lang lo leen de language.conf). Se
 # reescribe en el lugar: el archivo es de 'rocola', que así lo puede seguir cambiando
@@ -366,6 +490,7 @@ for fs in proc sys dev dev/pts run; do mkdir -p "$T/$fs"; mount --bind "/$fs" "$
 # regeneramos el initrd del destino antes de generar el grub.cfg.
 txt "Optimizando arranque (initramfs)…" "Speeding up the boot (initramfs)…"; echo
 log "initramfs (RESUME=none)"
+progress running 90 boot
 mkdir -p "$T/etc/initramfs-tools/conf.d"
 echo "RESUME=none" > "$T/etc/initramfs-tools/conf.d/resume"
 # Sólo el del kernel con el que se arrancó: en una PC vieja cada uno lleva minutos. (Hace
@@ -389,6 +514,8 @@ chroot "$T" /usr/sbin/update-grub >&3 2>&1
 # Desmontar. Todo guardado: si algo deja un mount "busy", la instalación ya está
 # escrita y correcta -> no debe reportarse como fallida (con set -e abortaría).
 txt "Finalizando…" "Finishing…"; echo; log "umount"
+rm -rf "$T/music/.rocola-kept"
+sync
 for fs in run dev/pts dev sys proc; do umount "$T/$fs" || true; done
 umount "$T/music" 2>/dev/null || true
 umount "$T/boot/efi" 2>/dev/null || true
@@ -397,6 +524,7 @@ log "OK"
 } 2>&3
 trap - ERR   # a partir de acá los prompts pueden devolver no-cero sin abortar
 
+progress "done" 100 ""
 if [ "$UNATTENDED" = 1 ]; then
     txt "Instalación desatendida completa en $TARGET." "Unattended installation finished on $TARGET."
     echo

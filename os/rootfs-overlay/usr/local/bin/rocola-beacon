@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""rocola-beacon — answers "which jukeboxes are here?" on the local network.
+
+The Rocola program for Windows and Linux asks with a broadcast, and lists who answers. Runs only
+while there is a key for network access (rocola-keys), with no permissions of its own, and says
+nothing but the name, the version and whether it runs from a USB stick.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import socket
+from pathlib import Path
+
+PORT = 47377
+QUESTION = b"rocola?"
+SIZE = 512
+
+
+def text_of(path: str) -> str:
+    try:
+        return Path(path).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def answer() -> bytes:
+    short = text_of("/run/rocola-system/name")
+    named = re.search(r"^NAME=(.+)$", text_of("/etc/rocola/settings.conf"), re.M)
+    version = re.search(r'__version__ = "([^"]+)"', text_of("/opt/rocola/rocola/__init__.py"))
+    return json.dumps(
+        {
+            "rocola": short,
+            "name": named[1].strip() if named else "",
+            "version": version[1] if version else "",
+            "live": os.path.isdir("/run/live/medium"),
+        }
+    ).encode()
+
+
+def main() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("", PORT))
+        while True:
+            data, who = sock.recvfrom(SIZE)
+            # The question is padded to be as long as the longest answer, so nobody can use this
+            # to send somebody else more than what they sent.
+            if data.startswith(QUESTION) and len(data) == SIZE:
+                sock.sendto(answer()[:SIZE], who)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,14 +1,17 @@
 #!/bin/bash
-# Importa música a /music desde:
-#   - la biblioteca precargada en la imagen (/opt/rocola/music), y/o
-#   - un pendrive USB montado (autodetección simple).
-# Luego dispara un re-scan de MPD.
+# rocola-music-import — deja lista /music al arrancar: la música precargada en la imagen, la
+# de muestra del pendrive, y el dueño y las portadas de lo que ya hay.
+#
+# Lo que viene en un pendrive enchufado lo copia rocola-usb-music.
 set -euo pipefail
 
 # Las variables existen para los tests (os/tests/music-import.sh); en la imagen no se usan.
 DEST="${ROCOLA_MUSIC_DIR:-/music}"
 PRELOAD="${ROCOLA_PRELOAD_DIR:-/opt/rocola/music}"
+SAMPLES="${ROCOLA_SAMPLES_DIR:-/opt/rocola-samples}"
 LIVE_MEDIUM="${ROCOLA_LIVE_MEDIUM:-/run/live/medium}"
+OWNER="${ROCOLA_OWNER:-rocola:rocola}"
+IMPORTER="${ROCOLA_IMPORTER:-env PYTHONPATH=/opt/rocola setpriv --reuid rocola --regid rocola --init-groups python3 -m rocola.importer}"
 mkdir -p "$DEST"
 
 log() { echo "[rocola-music-import] $*"; }
@@ -18,95 +21,28 @@ has_music() {
     [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name lost+found ! -name .gitkeep -print -quit 2>/dev/null)" ]
 }
 
-# 1) Música precargada en la imagen.
-#    En el pendrive se monta la carpeta encima de /music en vez de copiarla: el sistema en
-#    vivo corre en RAM, y una copia ocupaba la biblioteca dos veces en memoria y demoraba
-#    el arranque de la UI hasta terminar. Lo que se importe de un USB en la sesión en vivo
-#    cae en la misma carpeta, y el instalador lo lleva a la partición de música.
-#    En un sistema instalado la copia el instalador; acá solo se cubre una /music vacía.
 if [ -d "$LIVE_MEDIUM" ]; then
-    if [ -d "$PRELOAD" ] && ! mountpoint -q "$DEST"; then
-        log "Montando la música precargada ($PRELOAD) en $DEST…"
+    # En el pendrive la música precargada se monta encima de /music en vez de copiarla: el
+    # sistema en vivo corre en RAM, y una copia la ocupaba dos veces y demoraba el arranque.
+    if has_music "$PRELOAD" && ! mountpoint -q "$DEST"; then
+        log "montando la música precargada ($PRELOAD) en $DEST"
         mount --bind "$PRELOAD" "$DEST" || log "no se pudo montar $PRELOAD en $DEST"
     fi
+    # La de muestra, en su carpeta: la app la esconde apenas hay música propia, y el
+    # instalador no la copia.
+    if has_music "$SAMPLES" && ! mountpoint -q "$DEST/Muestra"; then
+        mkdir -p "$DEST/Muestra"
+        mount --bind "$SAMPLES" "$DEST/Muestra" || log "no se pudo montar la música de muestra"
+    fi
 elif has_music "$PRELOAD" && ! has_music "$DEST"; then
-    log "Copiando música precargada de $PRELOAD a $DEST…"
+    # En un sistema instalado la copia el instalador; acá solo se cubre una /music vacía.
+    log "copiando la música precargada de $PRELOAD a $DEST"
     rsync -a --no-links --exclude=/.gitkeep "$PRELOAD"/ "$DEST"/ || true
 fi
 
-# 2) Música desde USB. Se pasa el punto de montaje como argumento, o se intenta
-#    autodetectar discos USB con sistemas de archivos montables.
+# La app corre como 'rocola' y borra música desde el menú: todo tiene que ser suyo. Las
+# versiones viejas copiaban como root.
+find "$DEST" -xdev ! -name lost+found ! -user "${OWNER%%:*}" -exec chown -h "$OWNER" {} + 2>/dev/null || true
 
-# Patrón de rsync que no distingue mayúsculas: "mp3" -> "[mM][pP]3". Los filtros de
-# rsync sí las distinguen, y en un pendrive FAT es común "TEMA01.MP3" o "Folder.jpg".
-ci() {
-    local s="$1" out="" c lc uc i
-    for ((i = 0; i < ${#s}; i++)); do
-        c="${s:i:1}"; lc="${c,,}"; uc="${c^^}"
-        if [ "$lc" != "$uc" ]; then out+="[$lc$uc]"; else out+="$c"; fi
-    done
-    printf '%s' "$out"
-}
-
-import_from() {
-    local src="$1" ext name
-    [ -d "$src" ] || return 0
-    log "Importando desde $src…"
-    # Solo audio y las portadas de carpeta (cover.*/folder.*), nunca otras imágenes:
-    # un pendrive con fotos no tiene que llenar /music. --prune-empty-dirs evita crear
-    # las carpetas del pendrive que no tienen audio. --ignore-existing evita duplicados.
-    local filters=(--include='*/')
-    for ext in mp3 flac ogg m4a wav opus aac; do filters+=(--include="*.$(ci "$ext")"); done
-    for name in cover folder; do filters+=(--include="$(ci "$name").*"); done
-    filters+=(--exclude='*')
-    # --no-links: un enlace simbólico del pendrive no entra (podría apuntar fuera de él).
-    rsync -a --no-links --ignore-existing --prune-empty-dirs "${filters[@]}" "$src"/ "$DEST"/ || true
-}
-
-if [ "${1:-}" != "" ]; then
-    import_from "$1"
-else
-    # Autodetección básica: recorre /media/* y /mnt/* buscando carpetas con audio.
-    for mp in /media/*/* /media/* /mnt/*; do
-        [ -d "$mp" ] || continue
-        if find "$mp" -maxdepth 3 -type f \( -iname '*.mp3' -o -iname '*.flac' -o -iname '*.ogg' \) -print -quit | grep -q .; then
-            import_from "$mp"
-        fi
-    done
-fi
-
-# 3) Portadas con el nombre que busca MPD. Su `albumart` solo encuentra cover.png,
-#    cover.jpg y cover.webp escritos exactamente así, y un pendrive suele traer
-#    Folder.jpg o COVER.JPG. A cada carpeta que no tiene uno se le agrega un
-#    cover.<ext> que apunta a su portada (enlace duro: no ocupa lugar; si no se puede,
-#    copia). Corre sobre todo /music, así cubre también lo importado antes.
-find_art() {
-    local dir="$1" name="$2"
-    find "$dir" -maxdepth 1 -type f \( -iname "$name.jpg" -o -iname "$name.jpeg" \
-        -o -iname "$name.png" -o -iname "$name.webp" \) -print -quit
-}
-
-add_cover_names() {
-    local dir img ext
-    while IFS= read -r -d '' dir; do
-        if [ -e "$dir/cover.jpg" ] || [ -e "$dir/cover.png" ] || [ -e "$dir/cover.webp" ]; then
-            continue
-        fi
-        img=$(find_art "$dir" cover)
-        [ -n "$img" ] || img=$(find_art "$dir" folder)
-        [ -n "$img" ] || continue
-        ext="${img##*.}"
-        ext="${ext,,}"
-        [ "$ext" = jpeg ] && ext=jpg
-        ln "$img" "$dir/cover.$ext" 2>/dev/null || cp "$img" "$dir/cover.$ext" || true
-    done < <(find "$DEST" -type d -print0)
-}
-add_cover_names || true
-
-# 4) Re-escanear la biblioteca de MPD.
-if command -v mpc >/dev/null 2>&1; then
-    log "Actualizando biblioteca de MPD…"
-    mpc update >/dev/null 2>&1 || true
-fi
-
-log "Listo."
+# MPD solo encuentra portadas que se llamen cover.jpg, cover.png o cover.webp.
+$IMPORTER --covers || log "no se pudieron nombrar las portadas"

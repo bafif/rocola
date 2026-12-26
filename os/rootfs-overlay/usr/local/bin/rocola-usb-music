@@ -1,9 +1,14 @@
 #!/bin/bash
-# Import music from a USB stick plugged in while the jukebox runs (or present at boot).
-# Called by rocola-usb-music@<dev>.service, which udev starts for every filesystem on a
-# USB block device. Mounts it read-only under /run, lets rocola-music-import copy the
-# audio to /music (without duplicates) and re-scan MPD, and unmounts it again, so the
-# stick can be pulled out as soon as the service ends.
+# rocola-usb-music — takes what a USB stick brings: music, and keys for network access.
+#
+# Called by rocola-usb-music@<dev>.service, which udev starts for every filesystem on a USB
+# block device (also at boot). Mounts it read-only under /run, copies the music to /music as
+# `rocola` (python3 -m rocola.importer, which says how it goes on the screen), offers the keys
+# in its «claves» folder, and unmounts it, so the stick can be pulled out.
+#
+# The data partition that the Rocola program leaves on the boot stick itself (ROCOLA_DATA) is
+# not copied, because the live system runs in memory: it stays mounted as /music/Pendrive.
+# Its keys are accepted as they are: whoever made this stick already decides what boots.
 set -euo pipefail
 
 dev="${1:?usage: rocola-usb-music /dev/sdXN}"
@@ -22,21 +27,51 @@ if findmnt -rn -S "$dev" >/dev/null 2>&1; then
 fi
 
 fstype="$(blkid -o value -s TYPE "$dev" 2>/dev/null || true)"
+opts=ro,nosuid,nodev,noexec
 case "$fstype" in
-    vfat|exfat|ntfs|ntfs3|ext2|ext3|ext4) ;;
+    vfat) opts+=,utf8=1 ;;
+    exfat|ext2|ext3|ext4) ;;
+    ntfs|ntfs3) fstype=ntfs3 ;;
     *) log "$dev: filesystem '${fstype:-unknown}' not supported, skipping"; exit 0 ;;
 esac
-[ "$fstype" = ntfs ] && fstype=ntfs3
+
+if [ "$(blkid -o value -s LABEL "$dev" 2>/dev/null || true)" = ROCOLA_DATA ] &&
+    [ -d /run/live/medium ] &&
+    grep -qxF "/dev/$(lsblk -no PKNAME "$dev" | head -n1)" <<<"$(rocola-live-disks)"; then
+    mkdir -p /run/rocola-data
+    mount -t "$fstype" -o "$opts" "$dev" /run/rocola-data
+    rocola-keys trust /run/rocola-data || log "the keys of the stick could not be read"
+    for name in Música Musica Music; do
+        [ -d "/run/rocola-data/$name" ] || continue
+        mkdir -p /music/Pendrive
+        mount --bind "/run/rocola-data/$name" /music/Pendrive
+        break
+    done
+    mpc update >/dev/null 2>&1 || true
+    log "$dev stays mounted: it is part of this stick"
+    exit 0
+fi
 
 mnt="/run/rocola-usb/$(basename "$dev")"
 mkdir -p "$mnt"
-if ! mount -t "$fstype" -o ro,nosuid,nodev,noexec "$dev" "$mnt"; then
+if ! mount -t "$fstype" -o "$opts" "$dev" "$mnt"; then
     log "could not mount $dev ($fstype)"
     rmdir "$mnt" 2>/dev/null || true
     exit 0
 fi
 trap 'umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null || true; rmdir "$mnt" 2>/dev/null || true' EXIT
 
+rocola-keys offer "$mnt" || log "the keys of the stick could not be read"
+
+# As `rocola`, so nothing here writes as root and the songs are born with their owner; the only
+# extra is reading files that a Linux stick keeps for another user.
 log "importing from $dev ($fstype)"
-/usr/local/bin/rocola-music-import "$mnt"
+env PYTHONPATH=/opt/rocola PYTHONDONTWRITEBYTECODE=1 \
+    setpriv --reuid rocola --regid rocola --init-groups \
+    --inh-caps=-all,+dac_read_search --ambient-caps=-all,+dac_read_search \
+    python3 -m rocola.importer "$mnt" &
+job=$!
+trap 'kill "$job" 2>/dev/null || true' TERM # the stick was pulled out: let it say so
+wait "$job" || wait "$job" 2>/dev/null || true
+mpc update >/dev/null 2>&1 || true
 log "done; $dev can be removed"

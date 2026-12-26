@@ -32,7 +32,7 @@ fi
 
 # Encender el adaptador y verificar que exista alguno.
 $BT power on >/dev/null 2>&1 || true
-if ! $BT list 2>/dev/null | grep -q .; then
+if [ -z "$($BT list 2>/dev/null)" ]; then
     wt --msgbox "$(txt \
 "No se detectó ningún adaptador Bluetooth.\n\nMuchas PCs de escritorio no traen BT: conectá un dongle USB Bluetooth y reintentá." \
 "No Bluetooth adapter found.\n\nMany desktop PCs do not have one: plug in a USB Bluetooth dongle and try again.")" \
@@ -83,7 +83,7 @@ OUT="$(
 )"
 
 sleep 2
-if $BT info "$MAC" 2>/dev/null | grep -q "Connected: yes"; then
+if grep -q "Connected: yes" <<<"$($BT info "$MAC" 2>/dev/null)"; then
     wt --msgbox "$(txt \
 "¡Listo! Dispositivo conectado.\n\nElegilo como salida en el menú «Salida de audio»." \
 "Done! The device is connected.\n\nChoose it as the output in the \"Audio output\" menu.")" 10 62

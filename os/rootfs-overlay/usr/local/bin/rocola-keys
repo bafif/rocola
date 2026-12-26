@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""rocola-keys — the SSH keys that may enter this jukebox over the network.
+
+A USB stick with a folder called «claves» (or «keys») offers the .pub files in it. The app shows
+each one and, if somebody holds Choose, asks for it here; the app is not root, so it only names
+the fingerprint of a key this script already read by itself. With no key there is no SSH.
+
+    rocola-keys offer <folder>   what a stick brings, to be accepted on the screen
+    rocola-keys trust <folder>   the same, accepted right away (the boot stick itself)
+    rocola-keys apply            do what /run/rocola/keys.request asks: accept|refuse|remove <fp>
+    rocola-keys access           turn SSH on if there is a key, and off if there is none
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(os.environ.get("ROCOLA_ROOT", "/"))
+AUTHORIZED = ROOT / "root/.ssh/authorized_keys"
+STATE = ROOT / "run/rocola-system/keys.json"  # root writes it, the app reads it
+OFFERED = ROOT / "run/rocola-system/keys.offered"
+REQUEST = ROOT / "run/rocola/keys.request"
+FOLDERS = ("claves", "keys")
+KINDS = r"(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com)"
+# Only "kind base64 comment": a line with options (command=…, from=…) is not a plain key.
+LINE = re.compile(rf"^({KINDS}) ([A-Za-z0-9+/]+={{0,3}})(?:[ \t]+(.*))?$")
+MOST = 20
+
+
+def parse(line: str) -> tuple[str, str, str] | None:
+    """(the line to keep, fingerprint, name) of a public key, or None if it is not one."""
+    found = LINE.match(line.strip())
+    if not found or len(line) > 16384:
+        return None
+    kind, body, comment = found.groups()
+    name = "".join(c for c in (comment or "") if c.isprintable()).strip()[:60]
+    keep = f"{kind} {body} {name}".strip()
+    try:
+        out = subprocess.run(
+            ["ssh-keygen", "-lf", "-"], input=keep + "\n", capture_output=True, text=True, timeout=10
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    print_ = re.search(r"SHA256:\S+", out.stdout)
+    return (keep, print_.group(), name) if out.returncode == 0 and print_ else None
+
+
+def read_keys(text: str) -> dict[str, tuple[str, str]]:
+    """fingerprint -> (line, name) of each key in the text."""
+    out = {}
+    for line in text.splitlines():
+        key = parse(line)
+        if key:
+            out[key[1]] = (key[0], key[2])
+    return out
+
+
+def text_of(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def in_folder(folder: Path) -> dict[str, tuple[str, str]]:
+    """The keys in the «claves» folder of a stick; the name of a key with none is its file's."""
+    out: dict[str, tuple[str, str]] = {}
+    try:
+        folders = [d for d in folder.iterdir() if d.name.lower() in FOLDERS and d.is_dir()]
+        files = [f for d in folders for f in sorted(d.iterdir())]
+    except OSError:
+        return out
+    for file in files:
+        if file.suffix.lower() != ".pub" or file.is_symlink() or not file.is_file():
+            continue
+        if file.stat().st_size > 65536:
+            continue
+        for mark, (line, name) in read_keys(text_of(file)).items():
+            if len(out) < MOST:
+                out[mark] = (line if name else f"{line} {file.stem}", name or file.stem)
+    return out
+
+
+def write(path: Path, text: str, mode: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_name(path.name + ".new")
+    new.unlink(missing_ok=True)
+    fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        out.write(text)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(new, path)
+
+
+def add(keys: dict[str, tuple[str, str]]) -> None:
+    now = text_of(AUTHORIZED)
+    known = read_keys(now)
+    lines = [line for mark, (line, _name) in keys.items() if mark not in known]
+    if lines:
+        text = now if not now or now.endswith("\n") else now + "\n"
+        write(AUTHORIZED, text + "\n".join(lines) + "\n", 0o600)
+
+
+def remove(mark: str) -> None:
+    kept = [x for x in text_of(AUTHORIZED).splitlines() if not ((k := parse(x)) and k[1] == mark)]
+    write(AUTHORIZED, "\n".join(kept) + "\n", 0o600)
+
+
+def publish() -> dict:
+    accepted = read_keys(text_of(AUTHORIZED))
+    offered = {m: k for m, k in read_keys(text_of(OFFERED)).items() if m not in accepted}
+
+    def rows(keys):
+        return [{"fp": mark, "name": name} for mark, (_line, name) in keys.items()]
+
+    state = {"accepted": rows(accepted), "offered": rows(offered)}
+    write(STATE, json.dumps(state), 0o644)
+    return state
+
+
+def access(has_keys: bool) -> None:
+    if ROOT != Path("/"):
+        return  # the tests
+    if has_keys:
+        subprocess.run(["ssh-keygen", "-A"], capture_output=True)
+    verb = "start" if has_keys else "stop"
+    for unit in ("ssh.service", "rocola-beacon.service"):
+        subprocess.run(["systemctl", "--no-block", verb, unit], capture_output=True)
+
+
+def request() -> tuple[str, str] | None:
+    """What the app asks: its file is only a verb and a fingerprint, and never followed."""
+    try:
+        fd = os.open(REQUEST, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, encoding="utf-8", errors="replace") as asked:
+        if not stat.S_ISREG(os.fstat(asked.fileno()).st_mode):
+            return None
+        found = re.fullmatch(r"(accept|refuse|remove) (SHA256:[A-Za-z0-9+/=]{20,64})\s*", asked.read(200))
+    return (found[1], found[2]) if found else None
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["offer"] and len(argv) == 2:
+        found = in_folder(Path(argv[1]))
+        if found:
+            write(OFFERED, "\n".join(line for line, _name in found.values()) + "\n", 0o600)
+            publish()
+    elif argv[:1] == ["trust"] and len(argv) == 2:
+        add(in_folder(Path(argv[1])))
+        access(bool(publish()["accepted"]))
+    elif argv == ["apply"]:
+        asked = request()
+        if asked is None:
+            return 1
+        verb, mark = asked
+        offered = read_keys(text_of(OFFERED))
+        if verb == "remove":
+            remove(mark)
+        else:
+            if verb == "accept" and mark in offered:
+                add({mark: offered[mark]})
+            offered.pop(mark, None)
+            write(OFFERED, "".join(f"{line}\n" for line, _name in offered.values()), 0o600)
+        access(bool(publish()["accepted"]))
+    elif argv == ["access"]:
+        access(bool(publish()["accepted"]))
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

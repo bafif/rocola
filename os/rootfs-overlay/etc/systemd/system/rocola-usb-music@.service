@@ -3,11 +3,13 @@
 [Unit]
 Description=Rocola — importar música del USB %I
 BindsTo=dev-%i.device
-After=dev-%i.device local-fs.target
+After=dev-%i.device local-fs.target rocola-music-import.service
 # /music is nofail in fstab, so local-fs.target does not wait for it: ask for it here.
 RequiresMountsFor=/music
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/rocola-usb-music /dev/%I
+# Al sacar el pendrive la señal es para el script, que se la pasa a la copia.
+KillMode=mixed
 TimeoutStartSec=30min

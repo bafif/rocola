@@ -1,13 +1,20 @@
-// Rocola: el usuario 'rocola' puede arrancar el instalador guiado y nada más.
+// Rocola: lo que el usuario 'rocola' puede arrancar sin ser root, y nada más.
 //
-// La app corre como 'rocola', sin root ni sudo, y el instalador necesita root. Desde el
-// menú «Instalar en disco» la app pide `systemctl start rocola-installer.service`; esta
-// regla autoriza solo ese verbo sobre esa unidad. El instalador pide elegir el disco y
-// tipear la confirmación antes de tocar nada, y la unidad solo corre desde el pendrive.
+// La app corre como 'rocola', sin root ni sudo. Cada una de estas unidades hace una sola cosa
+// y valida lo que la app le pide: instalar en el disco elegido (con la confirmación ya dada en
+// pantalla, y solo desde el pendrive), mirar los discos, aceptar o sacar una clave de acceso
+// que root ya leyó de un pendrive, y cambiar el tipo de pantalla.
+var ROCOLA_UNITS = [
+    "rocola-installer.service",
+    "rocola-installer-console.service",
+    "rocola-disk-probe.service",
+    "rocola-keys.service",
+    "rocola-display-apply.service"
+];
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
         subject.user == "rocola" &&
-        action.lookup("unit") == "rocola-installer.service" &&
+        ROCOLA_UNITS.indexOf(action.lookup("unit")) >= 0 &&
         action.lookup("verb") == "start") {
         return polkit.Result.YES;
     }

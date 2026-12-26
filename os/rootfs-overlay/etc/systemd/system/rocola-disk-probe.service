@@ -1,0 +1,10 @@
+# Mira qué hay en cada disco para la pantalla del instalador. Monta todo de solo lectura y en
+# un espacio de montajes propio: nada queda montado para el resto del sistema.
+[Unit]
+Description=Rocola — mirar los discos
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/rocola-disk-probe
+PrivateMounts=yes
+TimeoutStartSec=120

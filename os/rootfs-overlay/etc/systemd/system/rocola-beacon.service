@@ -1,0 +1,14 @@
+# Contesta en la red local cuál es esta rocola. La prende y la apaga rocola-keys, junto con SSH.
+[Unit]
+Description=Rocola — responder a quien la busca en la red
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/rocola-beacon
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET
+Restart=on-failure
+RestartSec=5

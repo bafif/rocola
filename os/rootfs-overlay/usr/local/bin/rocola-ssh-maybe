@@ -1,19 +1,8 @@
 #!/bin/bash
-# rocola-ssh-maybe — habilita sshd solo si 'rocola.ssh' está en la cmdline del
-# kernel (opt-in para troubleshooting; ver la entrada de GRUB "Troubleshooting").
+# rocola-ssh-maybe — entrada por la red al arrancar: solo si hay una clave cargada.
 #
-# El ISO es un Release público: en el arranque normal no se abre SSH. sshd queda
-# instalado pero deshabilitado; este script lo prende a pedido. Acceso: root, solo
-# por clave pública (ver /etc/ssh/sshd_config.d/10-rocola.conf y
-# /root/.ssh/authorized_keys).
+# Las claves entran en un pendrive y se aceptan en la pantalla (rocola-keys); el ISO no trae
+# ninguna, así que una rocola recién grabada no abre nada. Entra solo root y solo con clave
+# (/etc/ssh/sshd_config.d/10-rocola.conf). La clave se ve y se saca en «Información».
 set -euo pipefail
-
-grep -qw rocola.ssh /proc/cmdline || exit 0
-
-# Host keys efímeras (el live corre en RAM): se generan en cada arranque con SSH
-# en vez de shippear claves fijas/compartidas en un ISO público. El Containerfile
-# borra las que crea el postinst de openssh.
-ssh-keygen -A >/dev/null 2>&1 || true
-
-systemctl start ssh.service 2>/dev/null || systemctl start sshd.service 2>/dev/null || true
-echo "rocola-ssh: SSH habilitado por 'rocola.ssh' (root, solo clave pública)"
+exec rocola-keys access

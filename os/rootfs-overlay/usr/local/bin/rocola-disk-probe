@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""rocola-disk-probe — what is on each disk of this PC, for the installer's screen.
+
+Mounts every partition read-only, for a moment and in its own namespace
+(rocola-disk-probe.service), to say what would be lost: Windows, another system, or folders by
+name, and how much is used. Finds the jukebox that may already be there. Writes
+/run/rocola-system/disks.json, which the app reads; nothing is written to any disk.
+
+    rocola-disk-probe --id /dev/sda    only the number that tells that disk from the others
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+OUT = Path(os.environ.get("ROCOLA_DISKS", "/run/rocola-system/disks.json"))
+SMALLEST = 14_000_000_000  # rocola-install's MIN_BYTES
+AUDIO = (".mp3", ".flac", ".ogg", ".m4a", ".wav", ".opus", ".aac")
+# How to mount each filesystem without changing a byte of it.
+READ_ONLY = {
+    "ext2": "ro",
+    "ext3": "ro,noload",
+    "ext4": "ro,noload",
+    "xfs": "ro,norecovery",
+    "btrfs": "ro",
+    "vfat": "ro,utf8=1",
+    "exfat": "ro",
+    "ntfs": "ro",
+}
+SYSTEM_FOLDERS = {
+    "$recycle.bin",
+    "system volume information",
+    "recovery",
+    "lost+found",
+    "efi",
+    "boot",
+    "config.msi",
+    "perflogs",
+}
+
+
+def run(*args: str) -> str:
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def disk_id(disk: dict) -> str:
+    """Tells this disk from any other: the installer checks it again before writing, in case
+    the names (/dev/sda) moved because something was plugged in meanwhile."""
+    parts = [str(disk.get(k) or "").strip() for k in ("size", "model", "serial")]
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
+
+
+def look_inside(root: Path) -> dict:
+    """What a mounted partition is, in one word or by its folders."""
+    if (root / "Windows/System32").is_dir():
+        return {"what": "Windows"}
+    if (root / "etc/rocola").is_dir():
+        return {"what": "Rocola", "version": rocola_version(root)}
+    release = root / "etc/os-release"
+    if release.is_file():
+        name = re.search(r'^NAME="?([^"\n]+)', release.read_text(errors="replace"), re.M)
+        return {"what": name[1] if name else "Linux"}
+    try:
+        names = [p.name for p in sorted(root.iterdir()) if not p.name.startswith(".")]
+    except OSError:
+        return {}
+    return {"folders": [n for n in names if n.lower() not in SYSTEM_FOLDERS][:3]}
+
+
+def rocola_version(root: Path) -> str:
+    try:
+        text = (root / "opt/rocola/rocola/__init__.py").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    found = re.search(r'__version__ = "([^"]+)"', text)
+    return found[1] if found else ""
+
+
+def count_songs(root: Path) -> int:
+    return sum(f.lower().endswith(AUDIO) for _d, _n, files in os.walk(root) for f in files)
+
+
+def look_at(part: dict) -> dict:
+    """Mount a partition and look; {} when it cannot be read."""
+    kind = part.get("fstype") or ""
+    if kind not in READ_ONLY:
+        return {"what": kind} if kind else {}
+    with tempfile.TemporaryDirectory(prefix="rocola-probe-") as where:
+        fs = "ntfs3" if kind == "ntfs" else kind
+        options = f"{READ_ONLY[kind]},nosuid,nodev,noexec"
+        done = subprocess.run(["mount", "-t", fs, "-o", options, part["path"], where], capture_output=True)
+        if done.returncode:
+            return {"what": kind}
+        try:
+            space = os.statvfs(where)
+            found = {"used": (space.f_blocks - space.f_bfree) * space.f_frsize}
+            found |= look_inside(Path(where))
+            if part.get("label") == "music":
+                found["songs"] = count_songs(Path(where))
+            return found
+        finally:
+            subprocess.run(["umount", "-l", where], capture_output=True)
+
+
+def describe(disk: dict, look=look_at) -> dict:
+    parts = [p for p in disk.get("children") or [] if p.get("type") == "part"]
+    if not parts and disk.get("fstype"):
+        parts = [disk]  # a filesystem on the whole disk
+    seen = [(p, look(p)) for p in parts]
+    out = {
+        "path": disk["path"],
+        "id": disk_id(disk),
+        "model": " ".join((disk.get("model") or disk.get("vendor") or "").split()),
+        "size": int(disk.get("size") or 0),
+        "used": sum(found.get("used", 0) for _p, found in seen),
+        "parts": len(parts),
+        "what": [],
+    }
+    out["small"] = out["size"] < SMALLEST
+    for part, found in seen:
+        names = [found["what"]] if found.get("what") else found.get("folders", [])
+        if part.get("parttypename") in ("EFI System", "BIOS boot"):
+            continue
+        out["what"] += [n for n in names if n not in out["what"]]
+    # A jukebox: the same places the installer left its system and its music in.
+    root = next((f for p, f in seen if p.get("label") == "rocola-root" and "version" in f), None)
+    data = next((f for p, f in seen if p.get("label") == "music" and "songs" in f), None)
+    if data is not None and len(parts) == 4:
+        out["rocola"] = {"version": (root or {}).get("version", ""), "songs": data["songs"]}
+    return out
+
+
+def main(argv: list[str]) -> int:
+    fields = "PATH,TYPE,SIZE,MODEL,VENDOR,SERIAL,FSTYPE,LABEL,PARTTYPENAME"
+    try:
+        listed = json.loads(run("lsblk", "-Jbo", fields, "-e", "1,2,7,11") or "{}")
+    except ValueError:
+        listed = {}
+    if argv[:1] == ["--id"]:
+        print(next((disk_id(d) for d in listed.get("blockdevices", []) if d["path"] == argv[1]), ""))
+        return 0
+    live = run("rocola-live-disks").split()
+    disks = [
+        describe(d)
+        for d in listed.get("blockdevices", [])
+        if d.get("type") == "disk" and d["path"] not in live and int(d.get("size") or 0)
+    ]
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    new = OUT.with_suffix(".new")
+    new.write_text(json.dumps({"disks": disks}), encoding="utf-8")
+    os.replace(new, OUT)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
