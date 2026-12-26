@@ -23,7 +23,8 @@ HERE = Path(__file__).resolve().parent
 SIZE = (640, 480)
 FPS = 30
 
-# (second, action): what the hand on the controls does. The last one plays the song.
+# (second, action): what the hand on the controls does. The last ones go from
+# the song just chosen to the record playing.
 SCRIPT = [
     (2.0, "down"),
     (2.5, "down"),
@@ -33,8 +34,13 @@ SCRIPT = [
     (5.0, "up"),
     (5.6, "select"),  # an artist
     (6.6, "select"),  # an album
-    (7.4, "down"),
-    (8.1, "select"),  # a song: now playing
+    (7.2, "down"),  # past "play all" and "shuffle"
+    (7.5, "down"),
+    (7.8, "down"),
+    (8.3, "select"),  # a song
+    (9.4, "back"),
+    (9.4, "back"),
+    (9.4, "back"),  # now playing
 ]
 SECONDS = 15.0
 POSTER_AT = 11.0
@@ -69,6 +75,14 @@ class Player:
     def play_uri(self, uri: str) -> None:
         self.playing = next(s for s in self.songs if s["file"] == uri)
         self.since = self.clock.now
+
+    def play_uris(self, uris: list[str]) -> int:
+        self.play_uri(uris[0])
+        return len(uris)
+
+    def queue(self) -> list[dict]:
+        """The song playing and the one after it, or nothing before the first is chosen."""
+        return [self.playing, self.song_at(1)] if self.playing else []
 
     def current_song(self) -> dict:
         return self.playing
@@ -170,6 +184,7 @@ def film(theme: str, folder: Path, lang: str) -> None:
         while todo and todo[0][0] <= frame / FPS:
             jukebox.last_input = clock.now
             jukebox.scene.handle(todo.pop(0)[1])
+        jukebox._check_held(clock.now)  # a notice goes away when its time is up
         jukebox._poll_state()
         jukebox._check_boot(clock.now)
         jukebox._draw()
