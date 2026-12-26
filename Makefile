@@ -66,6 +66,12 @@ image: export ## Arma la imagen booteable rocola-i386.img (híbrida BIOS+UEFI)
 	podman start -a $$cid && \
 	podman cp $$cid:/work/rocola-$(ARCH).img $(OUT)/rocola-$(ARCH).img
 
+.PHONY: qemu-test
+qemu-test: ## Prueba la imagen en QEMU, de a una: arranca por BIOS y UEFI, instala y arranca el disco
+	image/qemu-test.py live --image "$(IMG)" --out "$(OUT)/qemu"
+	image/qemu-test.py live --image "$(IMG)" --out "$(OUT)/qemu" --firmware uefi
+	image/qemu-test.py install --image "$(IMG)" --out "$(OUT)/qemu"
+
 .PHONY: release
 release: ## Empaqueta el .iso + checksum para subir a un Release: make release VERSION=vX.Y.Z
 	@test -n "$(VERSION)" || { echo "ERROR: pasá VERSION=vX.Y.Z"; exit 1; }

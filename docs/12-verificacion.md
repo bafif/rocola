@@ -38,6 +38,17 @@ qemu-system-x86_64 -enable-kvm -m 2048 \
 la entrada por defecto, la rocola llega a pantalla completa con MPD conectado; sin música, lo dice y
 manda al menú para importar canciones.
 
+Para no hacerlo a mano, `image/qemu-test.py` arranca la imagen, espera a que la rocola abra y conteste a una tecla, y deja
+las capturas en `out/qemu/`:
+
+```bash
+make qemu-test                                   # la imagen, por BIOS y por UEFI, y la instalación en un disco vacío
+image/qemu-test.py live --firmware uefi          # una sola cosa; con --key safe, el modo seguro
+image/qemu-test.py install --firmware bios       # instala y arranca solo desde ese disco
+```
+
+No reemplaza mirar las capturas, y no cubre el sonido, los pendrives con música ni actualizar.
+
 ## El instalador, sin intervención
 
 `rocola-selftest.service` corre el instalador en modo desatendido cuando el kernel arranca con

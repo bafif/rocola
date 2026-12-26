@@ -38,6 +38,17 @@ qemu-system-x86_64 -enable-kvm -m 2048 \
 With the default entry, the jukebox comes up full screen with MPD connected; with no music, it says so
 and points to the menu to import songs.
 
+To avoid doing it by hand, `image/qemu-test.py` boots the image, waits for the jukebox to open and answer a key, and
+leaves the pictures in `out/qemu/`:
+
+```bash
+make qemu-test                                   # the image, via BIOS and UEFI, and installing on an empty disk
+image/qemu-test.py live --firmware uefi          # just one thing; with --key safe, the safe mode
+image/qemu-test.py install --firmware bios       # installs and boots from that disk alone
+```
+
+It does not replace looking at the pictures, and it does not cover the sound, sticks with music or updating.
+
 ## The installer, unattended
 
 `rocola-selftest.service` runs the installer in unattended mode when the kernel boots with
