@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Rocola
+Description=The jukebox marquee while the PC starts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/rocola
+ScriptFile=/usr/share/plymouth/themes/rocola/rocola.script

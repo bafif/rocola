@@ -1,0 +1,20 @@
+#!/bin/bash
+# rocola-start-sound — el sonido de encendido del tema, una vez por arranque.
+#
+# Lo llama rocola-session cuando ya se eligió la salida de audio. Con --always suena igual
+# (rocola-remote ring). Se apaga en Ajustes, «Uso de la rocola» (START_SOUND=no).
+set -uo pipefail
+
+value() { sed -n "s/^[[:space:]]*$2=//p" "$1" 2>/dev/null | tail -n 1; }
+once="${XDG_RUNTIME_DIR:-/tmp}/rocola-start-sound"
+if [ "${1:-}" != --always ]; then
+    [ ! -e "$once" ] || exit 0
+    : >"$once"
+    [ "$(value /etc/rocola/settings.conf START_SOUND)" != no ] || exit 0
+fi
+themes=/opt/rocola/assets/themes
+theme="$(value /etc/rocola/theme.conf THEME)"
+[ -n "$theme" ] || theme="$(value /etc/rocola/rocola.toml theme | tr -d '"= ')"
+sound="$themes/${theme:-ambar}/start.ogg"
+[ -f "$sound" ] || sound="$themes/ambar/start.ogg"
+exec paplay "$sound"

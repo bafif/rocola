@@ -23,7 +23,7 @@ def clean_env(monkeypatch, tmp_path):
     for var in ENV_VARS:
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(config, "USER_CONFIG", tmp_path / "missing.toml")
-    monkeypatch.setattr(config, "DISPLAY_CONF", tmp_path / "missing-display.conf")
+    monkeypatch.setattr(config, "DISPLAY_FOUND", tmp_path / "missing-display.json")
     return monkeypatch
 
 
@@ -135,13 +135,14 @@ def test_toml_control_maps_wrong_type(clean_env, tmp_path):
     assert cfg.buttons == {}
 
 
-def test_display_from_display_conf(clean_env, tmp_path):
-    conf = tmp_path / "display.conf"
-    conf.write_text('# set by the installer\nMODE="crt15"\nTV_STANDARD=pal\n', encoding="utf-8")
-    clean_env.setattr(config, "DISPLAY_CONF", conf)
+def test_display_is_what_the_system_found(clean_env, tmp_path):
+    found = tmp_path / "display.json"
+    clean_env.setattr(config, "DISPLAY_FOUND", found)
+    found.write_text('{"kind": "crt15", "mode": "auto"}', encoding="utf-8")
     assert Config.load().display == "crt15"
-    conf.write_text("MODE=vga\n", encoding="utf-8")
-    assert Config.load().display == "lcd"
+    for wrong in ('{"kind": "plasma"}', "[]", '{"kind"'):
+        found.write_text(wrong, encoding="utf-8")
+        assert Config.load().display == "lcd"
 
 
 def test_display_and_effects_from_toml_and_env(clean_env, tmp_path):

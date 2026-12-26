@@ -29,9 +29,12 @@ help: ## Muestra esta ayuda
 $(OUT):
 	mkdir -p $(OUT)
 
+# La música de os/rootfs-overlay/opt/rocola/music entra solo con WITH_MUSIC=1 (tu propia imagen).
+MUSIC_IGNORE = $(if $(WITH_MUSIC),--ignorefile $(OUT)/with-music.ignore)
 .PHONY: rootfs
-rootfs: ## Construye la imagen de contenedor del SO de la rocola (Podman)
-	podman build --platform linux/386 -t $(OS_IMAGE) -f os/Containerfile .
+rootfs: | $(OUT) ## Construye la imagen de contenedor del SO (Podman); WITH_MUSIC=1 suma tu música
+	grep -v 'rootfs-overlay/opt/rocola/music' .containerignore > $(OUT)/with-music.ignore
+	podman build --platform linux/386 -t $(OS_IMAGE) $(MUSIC_IGNORE) -f os/Containerfile .
 
 # Asegura que la imagen del SO exista, SIN forzar un rebuild en cada `make image`.
 # (Si `export`/`image` dependieran del target `rootfs`, se reconstruiría la imagen

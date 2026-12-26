@@ -1,0 +1,12 @@
+#!/bin/bash
+# rocola-boot-ok — la rocola llegó a la pantalla: este arranque anduvo.
+#
+# Lo corre rocola-boot-ok.path cuando la app deja /run/rocola/ui-ok. Borra la cuenta de
+# arranques fallidos que lleva GRUB (/etc/grub.d/06_rocola); si se llegó en modo seguro, lo
+# deja fijo, porque con la placa de video no había imagen. «Tipo de pantalla: automático» lo
+# vuelve a probar.
+set -euo pipefail
+ENV=/boot/grub/grubenv
+[ -f "$ENV" ] || exit 0 # el pendrive no guarda nada
+grub-editenv "$ENV" unset rocola_tries
+if grep -qw nomodeset /proc/cmdline; then grub-editenv "$ENV" set rocola_safe=nomodeset; fi

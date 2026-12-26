@@ -1,0 +1,21 @@
+#!/bin/sh
+# Rocola: modo seguro solo, si la imagen no aparece.
+#
+# Cada arranque se anota en grubenv, y cuando la rocola llega a la pantalla
+# rocola-boot-ok.service borra la cuenta. Si dos arranques seguidos no llegaron (pantalla negra,
+# y alguien la apagó y la prendió), el tercero va con 'nomodeset': sin tocar la placa de video.
+# Si con eso anda, queda así.
+cat <<'EOF'
+load_env
+if [ -z "${rocola_safe}" ]; then
+	if [ "${rocola_tries}" = "2" ]; then
+		set rocola_safe="nomodeset"
+	elif [ "${rocola_tries}" = "1" ]; then
+		set rocola_tries=2
+		save_env rocola_tries
+	else
+		set rocola_tries=1
+		save_env rocola_tries
+	fi
+fi
+EOF

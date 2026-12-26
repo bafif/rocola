@@ -18,7 +18,18 @@ Song = dict[str, str]
 
 
 # Folders that only say "here is the music": they are never an artist.
-_MUSIC_FOLDERS = {"musica", "música", "music", "canciones", "songs", "mp3", "audio", "audios"}
+_MUSIC_FOLDERS = {
+    "musica",
+    "música",
+    "music",
+    "canciones",
+    "songs",
+    "mp3",
+    "audio",
+    "audios",
+    "pendrive",
+    "muestra",
+}
 # "CD1", "Disc 2": a disc of an album, not an album.
 _DISC_FOLDER = re.compile(r"(?i)^(cd|dis[ck]o?)\s*\d+$")
 _LEADING_NUMBER = re.compile(r"^\s*(\d{1,3})(?:\s*[-._)]\s*|\s+)(?=\D)")
@@ -26,6 +37,20 @@ _LEADING_NUMBER = re.compile(r"^\s*(\d{1,3})(?:\s*[-._)]\s*|\s+)(?=\D)")
 
 def _clean(name: str) -> str:
     return " ".join(name.replace("_", " ").split())
+
+
+# Where the songs that are only for trying the USB stick are mounted (rocola-music-import).
+SAMPLES = "Muestra/"
+
+
+def is_sample(song: dict[str, str]) -> bool:
+    return song.get("file", "").startswith(SAMPLES)
+
+
+def without_samples(songs: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The library, where the sample songs go away as soon as there is one of one's own."""
+    own = [s for s in songs if not is_sample(s)]
+    return own or songs
 
 
 def fill_in(song: Song) -> Song:

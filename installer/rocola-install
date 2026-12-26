@@ -67,7 +67,7 @@ if [ "${1:-}" = --answers ]; then
             MODE=new) ROCOLA_KEEP_MUSIC=no ;;
             MODE=update) ROCOLA_KEEP_MUSIC=yes ;;
             SESSION_MUSIC=yes | SESSION_MUSIC=no) ROCOLA_SESSION_MUSIC="$value" ;;
-            DISPLAY=auto | DISPLAY=vga | DISPLAY=crt15) ROCOLA_DISPLAY="$value" ;;
+            DISPLAY=auto | DISPLAY=vga | DISPLAY=crt15 | DISPLAY=tv) ROCOLA_DISPLAY="$value" ;;
             LANG=es | LANG=en) ROCOLA_LANG="$value" UI_LANG="$value" ;;
             REMOTE=yes) REMOTE=true ;;
             =) ;;
@@ -449,25 +449,6 @@ if [ -n "$CHOSEN_LANG" ]; then
     save_language || log "no se pudo guardar el idioma ($CHOSEN_LANG)"
 fi
 
-# Video del sistema instalado = el del arranque en vivo. La entrada por defecto del
-# pendrive usa 'nomodeset' (fbdev sobre el framebuffer del firmware) porque el KMS de
-# algunas GPU está roto en i386; sin esto, update-grub (sin /etc/default/grub) armaba
-# el disco siempre con KMS y en esas PCs la rocola instalada quedaba sin UI. Mismo
-# modo de GRUB que el live (32/16 bpp, ver image/build-image.sh). El CRT de 15 kHz
-# necesita KMS, así que ahí no se fuerza.
-if grep -qw nomodeset /proc/cmdline && [ "$DISP_MODE" != crt15 ]; then
-    log "grub: nomodeset + framebuffer del firmware (como el arranque en vivo)"
-    mkdir -p "$T/etc/default/grub.d"
-    cat > "$T/etc/default/grub.d/rocola-video.cfg" <<'EOC'
-# Written by rocola-install: boot with the generic video path (Xorg fbdev on the
-# firmware framebuffer), like the default entry of the USB stick did.
-GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 nomodeset"
-GRUB_TERMINAL_OUTPUT=gfxterm
-GRUB_GFXMODE=800x600x32,1024x768x32,640x480x32,800x600x16,1024x768x16,640x480x16,auto
-GRUB_GFXPAYLOAD_LINUX=keep
-EOC
-fi
-
 # Bootloader. grub-install corre FUERA del chroot, con --boot-directory apuntando
 # al /boot del sistema clonado: así grub-probe resuelve el disco destino con el
 # /proc/mounts real del sistema vivo. (Dentro de un chroot, /proc/mounts no mapea
@@ -509,7 +490,20 @@ case "$(uname -r)" in
         rm -f "$T"/boot/*-686-pae
         ;;
 esac
+# La pantalla «Prendiendo…» sale antes que cualquier ajuste: su idioma va en el arranque.
+if [ "$(chroot "$T" /usr/local/bin/rocola-lang 2>/dev/null || true)" = en ]; then
+    # shellcheck disable=SC2016  # $GRUB_CMDLINE_LINUX lo expande grub-mkconfig
+    echo 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX rocola.splash=en"' \
+        > "$T/etc/default/grub.d/rocola-lang.cfg"
+fi
 chroot "$T" /usr/sbin/update-grub >&3 2>&1
+# El pendrive arrancó en modo seguro: el disco también, o quedaría sin imagen (ver
+# /etc/grub.d/06_rocola).
+grub-editenv "$T/boot/grub/grubenv" create >&3 2>&1
+if grep -qw nomodeset /proc/cmdline && [ "$DISP_MODE" != crt15 ]; then
+    log "grub: modo seguro (nomodeset), como el arranque en vivo"
+    grub-editenv "$T/boot/grub/grubenv" set rocola_safe=nomodeset >&3 2>&1
+fi
 
 # Desmontar. Todo guardado: si algo deja un mount "busy", la instalación ya está
 # escrita y correcta -> no debe reportarse como fallida (con set -e abortaría).

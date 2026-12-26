@@ -63,7 +63,10 @@ audio_bringup() {
         mpd /etc/mpd.conf >/dev/null 2>&1 || true
     fi
 
-    # 6) Esperar a MPD y dejar un volumen audible + re-escanear /music.
+    # 6) El saludo: el sonido de encendido del tema, una vez por arranque.
+    rocola-start-sound >/dev/null 2>&1 &
+
+    # 7) Esperar a MPD y dejar un volumen audible + re-escanear /music.
     if command -v mpc >/dev/null 2>&1; then
         for _ in $(seq 1 20); do
             mpc status >/dev/null 2>&1 && break

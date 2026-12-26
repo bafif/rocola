@@ -59,6 +59,9 @@ kbd                       # chvt: el instalador pasa a su consola (tty8) y vuelv
 # de GRUB "Troubleshooting"). Solo-clave, root. Ver os/Containerfile y rocola-ssh.service.
 openssh-server
 
+# --- Logo durante el arranque ---
+plymouth                   # muestra el logo desde que arranca el kernel hasta que abre la app
+
 # --- Servidor gráfico (mínimo) ---
 xserver-xorg-core
 xserver-xorg-legacy
@@ -94,5 +97,6 @@ python3-mutagen            # lectura de tags/carátulas (opcional pero útil)
 fonts-dejavu-core          # fuente de fallback
 
 # --- Video CRT / 15 kHz ---
-# Modelines fijos (display/modelines/). 'switchres' no está en Debian y no se incluye.
+# Los modelines los calcula 'switchres', que no está en Debian y se compila en una etapa aparte
+# del Containerfile; de respaldo quedan los fijos (display/modelines/).
 # El EDID se lee de /sys/class/drm (display/rocola-edid), sin paquete aparte.

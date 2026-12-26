@@ -13,7 +13,7 @@ from rocola import config, panels
 
 def test_a_resting_jukebox_draws_almost_nothing(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "USER_CONFIG", tmp_path / "missing.toml")
-    monkeypatch.setattr(config, "DISPLAY_CONF", tmp_path / "missing.conf")
+    monkeypatch.setattr(config, "DISPLAY_FOUND", tmp_path / "missing.json")
     for name, value in {
         "ROCOLA_MPD_PORT": "1",  # nothing listens: the library stays empty
         "ROCOLA_RES": "320x240",

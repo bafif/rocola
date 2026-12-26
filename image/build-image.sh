@@ -59,8 +59,10 @@ mksquashfs "$ROOTDIR" "$STAGE/live/filesystem.squashfs" \
 # --- 4) grub.cfg del medio LIVE -----------------------------------------------
 log "Escribiendo grub.cfg…"
 cat > "$STAGE/boot/grub/grub.cfg" <<'EOF'
-set timeout=8
+set timeout=5
 set default=0
+set menu_color_normal=light-gray/black
+set menu_color_highlight=black/light-gray
 # Solo los drivers de video del FIRMWARE (GOP/UGA en UEFI, VBE/VGA en BIOS): son los que
 # dejan un framebuffer que el kernel hereda con 'gfxpayload=keep' (efifb/vesafb), que es
 # lo que usa Xorg/fbdev en la entrada por defecto. 'all_video' sumaba los drivers
@@ -93,54 +95,50 @@ if [ "${grub_platform}" = "pc" ]; then
     fi
 fi
 
-# Entrada por defecto: video GENÉRICO (fbdev sobre el framebuffer del firmware,
-# efifb/vesafb). 'nomodeset' evita el KMS de la GPU — necesario porque en i386 la
-# aceleración de varias GPU modernas (p. ej. APUs AMD) está rota (rings SDMA), y
-# fbdev anda en casi cualquier placa. gfxpayload=keep le pasa al kernel el
-# framebuffer lineal que armó GRUB (sirve en BIOS y UEFI). loglevel=3 calla el
-# spam de la consola (p. ej. "enp3s0: Link is Up/Down").
-# Los nombres de las entradas van en los dos idiomas o en términos que valen para los
-# dos: este menú aparece antes de que la rocola sepa en qué idioma hablar.
+# Los nombres van en los dos idiomas o en términos que valen para los dos: este menú aparece
+# antes de que la rocola sepa en qué idioma hablar.
+#
+# La entrada de siempre maneja la placa de video con el kernel (KMS): así la rocola ve qué
+# pantalla hay enchufada y puede dar 15 kHz. amdgpu queda afuera porque en i386 cuelga varias
+# placas; esas PCs, como las que el kernel no conoce, siguen con el framebuffer que dejó el
+# firmware. loglevel=3 calla los mensajes de la consola.
+set rocola_video="modprobe.blacklist=amdgpu"
+set rocola_quiet="quiet loglevel=3 splash vt.global_cursor_default=0"
 menuentry "Rocola" {
     set gfxpayload=keep
-    linux  /live/vmlinuz boot=live components quiet loglevel=3 nomodeset
+    linux  /live/vmlinuz boot=live components $rocola_quiet $rocola_video
     initrd /live/initrd.img
 }
-menuentry "Rocola — English" {
-    # La entrada por defecto con la rocola en inglés (rocola.lang=en, ver rocola-lang):
-    # en el pendrive no se guarda nada entre arranques, así que se elige acá.
+menuentry "Rocola in English" {
+    # En el pendrive no se guarda nada entre arranques, así que el idioma se elige acá.
     set gfxpayload=keep
-    linux  /live/vmlinuz boot=live components quiet loglevel=3 nomodeset rocola.lang=en
+    linux  /live/vmlinuz boot=live components $rocola_quiet $rocola_video rocola.lang=en
     initrd /live/initrd.img
 }
-# Aceleración por GPU (KMS). NECESARIA para CRT 15 kHz (modelines via modesetting).
-# Usar sólo si tu GPU soporta KMS en i386; si la pantalla queda en negro o loopea,
-# volvé a la entrada "Rocola" (fbdev).
-menuentry "Rocola — GPU / CRT 15 kHz (KMS)" {
-    linux  /live/vmlinuz boot=live components quiet loglevel=3
-    initrd /live/initrd.img
-}
-menuentry "Rocola — consola de recuperación · recovery console" {
-    # Arranca a una consola de texto sin lanzar la UI (flag rocola.noui), para
-    # depurar (journalctl, lspci, etc.). Autologin de rocola en tty1.
+menuentry "Si la pantalla queda negra · If the screen stays black" {
+    # Modo seguro: sin tocar la placa de video (nomodeset), sobre el framebuffer del firmware.
+    # Anda en casi cualquier PC, pero no puede dar 15 kHz.
     set gfxpayload=keep
-    linux  /live/vmlinuz boot=live components nomodeset rocola.noui
+    linux  /live/vmlinuz boot=live components $rocola_quiet nomodeset
     initrd /live/initrd.img
 }
-menuentry "Rocola — SSH por red · SSH troubleshooting" {
-    # Arranca la UI (fbdev) PERO además habilita sshd (root, solo clave) para
-    # depurar por red. SSH se prende solo al elegir esta entrada (flag rocola.ssh);
-    # el arranque normal nunca abre SSH. Requiere red con DHCP (systemd-networkd).
-    set gfxpayload=keep
-    linux  /live/vmlinuz boot=live components nomodeset rocola.ssh
-    initrd /live/initrd.img
-}
-menuentry "Rocola — CPU sin PAE · without PAE (kernel 686)" {
-    # Para CPUs que no tienen PAE (algunos Pentium M, VIA C3, AMD Geode): con el kernel
-    # de siempre se cuelgan apenas arranca. Mismo video genérico que la entrada normal.
-    set gfxpayload=keep
-    linux  /live/vmlinuz-nopae boot=live components quiet loglevel=3 nomodeset
-    initrd /live/initrd-nopae.img
+submenu "Opciones para técnicos · For technicians  >" {
+    menuentry "Consola de recuperación · Recovery console" {
+        # Una consola de texto sin la interfaz (rocola.noui), para ver los logs.
+        set gfxpayload=keep
+        linux  /live/vmlinuz boot=live components nomodeset rocola.noui
+        initrd /live/initrd.img
+    }
+    menuentry "PC muy vieja: procesador sin PAE · Very old PC: CPU without PAE" {
+        # Algunos Pentium M, VIA C3 y AMD Geode: con el kernel de siempre se cuelgan apenas
+        # arranca.
+        set gfxpayload=keep
+        linux  /live/vmlinuz-nopae boot=live components quiet loglevel=3 nomodeset
+        initrd /live/initrd-nopae.img
+    }
+    menuentry "Volver · Back" {
+        configfile /boot/grub/grub.cfg
+    }
 }
 EOF
 

@@ -11,11 +11,10 @@ import io
 import math
 import threading
 import time
-from pathlib import Path
 
 import pygame
 
-from . import audio, bt, library, music, sysinfo
+from . import audio, bt, library, music, sysinfo, system
 from . import input as actions
 from .i18n import t
 from .skin import chase, progress
@@ -266,7 +265,8 @@ class LibraryScene(JukeboxScene):
     def refresh(self) -> None:
         self.error = None
         try:
-            self.songs = [library.fill_in(s) for s in self.app.mpd.all_files()]
+            found = library.without_samples(self.app.mpd.all_files())
+            self.songs = [library.fill_in(s) for s in found]
         except Exception as exc:  # noqa: BLE001 - mostrar cualquier fallo en pantalla
             self.songs = []
             self.error = str(exc) or type(exc).__name__
@@ -723,26 +723,37 @@ class AudioScene(PanelScene):
 class InfoScene(PanelScene):
     """Información / diagnóstico del sistema (sólo lectura)."""
 
-    LEGEND = [("button", actions.BACK, "legend.back")]
+    KEYS = ("button", actions.SELECT, "legend.keys")
+
+    @property
+    def LEGEND(self):  # noqa: N802 - the same name as the constant of the other scenes
+        back = ("button", actions.BACK, "legend.back")
+        return [self.KEYS, back] if self.keys else [back]
 
     def __init__(self, app):
         super().__init__(app)
         self.rows: list[tuple[str, str]] = []
+        self.keys: list[dict] = []
 
     def on_enter(self) -> None:
-        self.rows = sysinfo.collect(self.app.screen) + self._music()
+        self.keys = system.read("keys").get("accepted", [])
+        names = ", ".join(k["name"] or k["fp"][-12:] for k in self.keys)
+        access = [(t("info.access"), t("info.access_on", names=names) if names else t("info.off"))]
+        self.rows = access + self._music() + sysinfo.collect(self.app.screen)
 
     def _music(self) -> list[tuple[str, str]]:
         from .panels import megabytes  # panels.py builds on this module
 
-        free, total = music.room(Path(self.app.config.music_dir))
+        free, total = music.room(self.app.music_root())
         if not total:
             return []
         text = t("info.room_left", free=megabytes(free), total=megabytes(total))
         return [(t("info.room"), text)]
 
     def handle(self, action: str) -> None:
-        if action in (actions.BACK, actions.LEFT, actions.SELECT, actions.MENU):
+        if action == actions.SELECT and self.keys:
+            self.app.set_scene("keys")
+        elif action in (actions.BACK, actions.LEFT, actions.SELECT, actions.MENU):
             self.app.leave_panel()
         else:
             super().handle(action)

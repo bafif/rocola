@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import time
+from pathlib import Path
 
 import pygame
 
-from . import config, i18n, library, panels, ui
+from . import config, i18n, library, panels, setup, sysinfo, system, ui
 from . import input as rin
 from .config import Config
 from .effects import EffectsGovernor
@@ -17,9 +17,6 @@ from .mpdclient import MPDClient, MPDError
 from .settings import Controls, Settings
 from .skin import Skin
 from .theme import Theme
-
-# Root unit that runs the installer on its own console (os/rootfs-overlay).
-INSTALLER_UNIT = "rocola-installer.service"
 
 _INPUT = (
     pygame.KEYDOWN,
@@ -80,13 +77,22 @@ class RocolaApp:
     IDLE_S = 300.0
     BOOT_S = 1.0
     # Screens that run something of their own and are never left by themselves.
-    NO_IDLE = ("inputtest", "btpair", "wizard")
+    NO_IDLE = ("inputtest", "btpair", "wizard", "install", "installing", "testcard")
     # The owner's screens: Back from them returns to the owner's menu.
-    OWNER_SCENES = ("audio", "music", "use", "wizard", "inputtest", "info", "hold", "btpair")
+    OWNER_SCENES = (
+        *("audio", "music", "use", "wizard", "inputtest", "screen", "info", "keys", "hold"),
+        *("btpair", "install", "installing", "testcard"),
+    )
     # Any two buttons held this long open «Configurar botones», whatever they are wired to.
     COMBO_S = 5.0
     overlay: Overlay | None = None
     _combo_since: float | None = None
+    _told_samples = False
+    _import_shown = False  # the sign on screen is the one of a copy in progress
+    _offered: list = []
+    # When to say that this start went well: the app has been on the screen for a while.
+    OK_S = 8.0
+    _ok_at: float | None = None
     came_from = ""  # the screen before this one
     last_input = 0.0
     attract = False
@@ -102,6 +108,7 @@ class RocolaApp:
         self.gestures = rin.Gestures()
         self.settings = Settings.load()
         self.jukebox = Jukebox(self.settings)
+        self.watch = system.Watch()
         self.theme: Theme | None = None
         self.skin: Skin | None = None
         self.dirty = True  # something changed since the last frame drawn
@@ -163,7 +170,12 @@ class RocolaApp:
             self._shutdown()
             return
 
+        if system.read("display").get("confirm"):  # a signal on trial: can anybody see it?
+            self.booted_at = None
+            self.set_scene("testcard")
+
         self.running = True
+        self._ok_at = time.monotonic() + self.OK_S
         last_draw = 0.0
         was_animating = False
         while self.running:
@@ -188,6 +200,7 @@ class RocolaApp:
                 if animating and self.effects.frame((time.perf_counter() - started) * 1000):
                     self.dirty = True  # a level less: what it leaves out goes away now
             self._poll_state()
+            self._check_system(time.monotonic())
             self._check_boot(time.monotonic())
             self._check_idle(time.monotonic())
             if animating:  # lamps alone step a few times a second: no need for 30 frames
@@ -213,6 +226,11 @@ class RocolaApp:
             "info": ui.InfoScene(self),
             "inputtest": ui.InputTestScene(self),
             "btpair": ui.BtPairScene(self),
+            "install": setup.InstallScene(self),
+            "installing": setup.InstallingScene(self),
+            "screen": setup.ScreenScene(self),
+            "testcard": setup.TestCardScene(self),
+            "keys": setup.KeysScene(self),
         }
 
     def _draw(self) -> list | None:
@@ -325,7 +343,7 @@ class RocolaApp:
             if self.scene_name() != "wizard":
                 self._guarded("wizard")
         if self.overlay is not None and now >= self.overlay.until:
-            self.overlay = None
+            self.overlay, self._import_shown = None, False
             self.dirty = True
 
     def _watch_combo(self, now: float) -> None:
@@ -408,9 +426,9 @@ class RocolaApp:
         lib = self.scenes.get("library")
         return self.scene_name() == "audio" and lib is not None and not lib.songs
 
-    def ask_hold(self, title, lines, seconds, on_yes, back, legend) -> None:
+    def ask_hold(self, title, lines, seconds, on_yes, back, legend, on_no=None) -> None:
         """Ask to hold Choose before something that cannot be undone."""
-        self.scenes["hold"].ask(title, lines, seconds, on_yes, back, legend)
+        self.scenes["hold"].ask(title, lines, seconds, on_yes, back, legend, on_no)
         self.set_scene("hold")
 
     def power_off(self) -> None:
@@ -429,6 +447,7 @@ class RocolaApp:
 
     def _show(self, draw, seconds: float) -> None:
         self.overlay = Overlay(draw, time.monotonic() + seconds)
+        self._import_shown = False
         self.dirty = True
 
     # --- the music ----------------------------------------------------------
@@ -631,6 +650,9 @@ class RocolaApp:
         if lib is not None:
             lib.refresh()
             self.dirty = True
+            if lib.songs and library.is_sample(lib.songs[0]) and not self._told_samples:
+                self._told_samples = True
+                self.notify(i18n.t("notice.samples"), i18n.t("notice.samples_detail"), 10)
 
     # --- header (branding) -----------------------------------------------
     def marquee_title(self) -> str:
@@ -653,31 +675,70 @@ class RocolaApp:
                 out.append((control, "", i18n.t(key)))
         return out
 
-    # --- instalador -------------------------------------------------------
-    def launch_installer(self) -> str | None:
-        """Open the guided installer (whiptail, as root) on its own console.
+    # --- the rest of the system ----------------------------------------------
+    def music_root(self) -> Path:
+        return Path(self.config.music_dir)
 
-        The app runs as `rocola`, who is not root and has no sudo: systemd starts
-        rocola-installer.service, and a polkit rule lets this user start that one unit
-        and nothing else. The unit switches to its console and back when it ends.
-        Returns None once it is on its way, or what to show on screen when it is not.
-        """
-        try:
-            r = subprocess.run(
-                ["systemctl", "start", "--no-block", "--no-ask-password", INSTALLER_UNIT],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            return i18n.t("installer.failed_detail", detail=exc)
-        if r.returncode != 0:
-            detail = (r.stderr or r.stdout).strip().splitlines()
-            if detail:
-                return i18n.t("installer.failed_detail", detail=detail[-1])
-            return i18n.t("installer.failed")
-        self.set_scene("library")
-        return None
+    def restart_pc(self) -> None:
+        failed = panels.power_off("reboot")
+        if failed:
+            self.notify(i18n.t("notice.off_failed", detail=failed))
+
+    def reopen(self) -> None:
+        """Close the app: the session opens it again, on the screen's new signal."""
+        self.running = False
+
+    def _check_system(self, now: float) -> None:
+        """What root and the copy of a stick are doing (system.py), told on whatever screen."""
+        if self._ok_at is not None and now >= self._ok_at:
+            self._ok_at = None
+            system.mark_ok()
+        for name, news in self.watch.news(now).items():
+            if name == "import":
+                self._copying(news)
+            elif name == "keys":
+                self._offered = news.get("offered", [])
+            elif news.get("remote") and news.get("state") == "running":
+                self._being_installed()
+        if self._offered and self.scene_name() not in (*self.NO_IDLE, "hold"):
+            self._resume = None
+            self.attract = False
+            setup.offer_key(self, self._offered.pop(0))
+
+    def _being_installed(self) -> None:
+        """Another computer started the installer: every screen gives way to its progress."""
+        if self.scene_name() != "installing":
+            self.attract, self._resume = False, None
+            self.scenes["installing"].begin(None)
+            self.scenes["installing"].old = {}
+            self.set_scene("installing")
+
+    def _copying(self, now: dict) -> None:
+        """The copy of a stick (R-27): how far it is, how it ended, and when to pull it out."""
+        state, t = now.get("state"), i18n.t
+        numbers = {k: now.get(k, 0) for k in ("done", "total", "new", "same", "failed")}
+        if state == "copying":
+            # A notice of something else (a song that was added) finishes its time first.
+            if self.overlay is None or self._import_shown:
+                part = numbers["done"] / max(1, numbers["total"])
+                self.notify(t("import.copying", **numbers), t("import.wait"), 5.0, part)
+                self._import_shown = True
+            return
+        text, sub = t(f"import.{state}", **numbers), ""
+        if state == "done":
+            text = t("import.done") if numbers["new"] == 1 else t("import.done_many", **numbers)
+            if not numbers["new"]:
+                text = t("import.nothing_new")
+            sub = t("import.pull")
+            if numbers["failed"]:
+                sub = t("import.some_failed", **numbers)
+            elif numbers["same"] and numbers["new"]:
+                sub = t("import.same", **numbers)
+        elif state == "full":
+            sub = t("import.full_live" if sysinfo.is_live() else "import.full_disk")
+        elif state in ("nothing", "removed"):
+            sub = t(f"import.{state}_detail")
+        self.notify(text, sub, 12.0)
 
     # --- theme --------------------------------------------------------------
     def theme_name(self) -> str:

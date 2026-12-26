@@ -126,7 +126,7 @@ def test_the_app_notes_when_a_new_song_starts_playing():
 
 def test_the_loop_draws_only_the_lamps_while_they_run_then_a_still_frame(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "USER_CONFIG", tmp_path / "missing.toml")
-    monkeypatch.setattr(config, "DISPLAY_CONF", tmp_path / "missing.conf")
+    monkeypatch.setattr(config, "DISPLAY_FOUND", tmp_path / "missing.json")
     for name, value in {
         "ROCOLA_MPD_PORT": "1",
         "ROCOLA_RES": "320x240",

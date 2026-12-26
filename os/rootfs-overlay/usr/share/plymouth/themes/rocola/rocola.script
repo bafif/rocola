@@ -1,0 +1,15 @@
+# The marquee in the middle of the screen, breathing slowly so it does not look stuck.
+# splash.png is es.png, or en.png when the kernel was started with rocola.lang=en or
+# rocola.splash=en (etc/initramfs-tools/scripts/init-top/rocola-splash).
+Window.SetBackgroundTopColor(0.141, 0.078, 0.047);
+Window.SetBackgroundBottomColor(0.141, 0.078, 0.047);
+picture = Image("splash.png");
+sprite = Sprite(picture);
+sprite.SetX(Window.GetX() + (Window.GetWidth() - picture.GetWidth()) / 2);
+sprite.SetY(Window.GetY() + (Window.GetHeight() - picture.GetHeight()) / 2);
+step = 0;
+fun refresh() {
+    step++;
+    sprite.SetOpacity(0.86 + 0.14 * Math.Cos(step / 18));
+}
+Plymouth.SetRefreshFunction(refresh);

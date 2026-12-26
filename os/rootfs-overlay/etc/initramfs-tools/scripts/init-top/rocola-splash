@@ -1,0 +1,9 @@
+#!/bin/sh
+# Choose the picture of the boot logo by language, before Plymouth starts.
+[ "$1" != prereqs ] || exit 0
+dir=/usr/share/plymouth/themes/rocola
+lang=es
+for word in $(cat /proc/cmdline); do
+    case "$word" in rocola.lang=en | rocola.splash=en) lang=en ;; esac
+done
+[ ! -f "$dir/$lang.png" ] || cp "$dir/$lang.png" "$dir/splash.png"

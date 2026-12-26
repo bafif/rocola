@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import time
+
 import pygame
 import pytest
 
 from rocola import app as rapp
-from rocola import audio, bt, i18n, library, music, panels, ui
+from rocola import audio, bt, i18n, library, music, panels, setup, system, ui
 from rocola import input as rin
 from rocola.config import ASSETS_DIR, Config
 from rocola.effects import EffectsGovernor
@@ -111,6 +113,60 @@ def scenes(app, monkeypatch):
     tester.lines = ["Tecla: return  ->  select"] * 12
     out["inputtest"] = tester
     out["btpair"] = ui.BtPairScene(app)
+    out |= system_scenes(app, monkeypatch, lib)
+    return out
+
+
+def system_scenes(app, monkeypatch, lib):
+    """Installing, the type of screen and the network keys, with the longest of everything."""
+    disk = {"path": "/dev/sda", "id": "x", "model": "Un disco de marca larga 1234", "size": 5e11}
+    disk |= {"small": False, "used": 212e9, "what": ["Windows", "Fotos 2009", "Música", "Backup"]}
+    old = disk | {"rocola": {"version": "0.1.3", "songs": 4321}}
+    key = {"fp": "SHA256:" + "x" * 43, "name": "notebook-de-alguien"}
+    files = {
+        "disks": {"disks": [disk | {"rocola": None}, old, disk | {"small": True}] * 3},
+        "display": {"kind": "lcd", "mode": "auto"},
+        "keys": {"accepted": [key] * 3},
+        "install": {"state": "running", "percent": 63, "step": "music", "remote": True}
+        | {"started": time.time() - 300},
+        "install-music": {"done": 1234, "total": 4321},
+    }
+    monkeypatch.setattr(system, "read", lambda name: files.get(name, {}))
+    monkeypatch.setattr(system, "ask", lambda *a, **k: None)
+    monkeypatch.setattr(system, "short_name", lambda: "7F")
+    monkeypatch.setattr(music, "size_of", lambda root, files: 5_600_000_000)
+    out = {}
+    for step in ("looking", "disk", "mode", "music"):
+        scene = out[f"install-{step}"] = setup.InstallScene(app)
+        scene.on_enter()
+        scene.disks, scene.disk = files["disks"]["disks"], old
+        scene._old = files["disks"]
+        scene._go(step)
+    out["install-disk"].notice = i18n.t("install.small_detail")
+    for name in ("running", "done", "failed"):
+        scene = out[f"installing-{name}"] = setup.InstallingScene(app)
+        scene.old = {}
+        if name != "running":
+            told = {"state": name, "error": "rsync: write failed on /mnt: No space left (28)"}
+            monkeypatch.setattr(scene, "status", lambda told=told: told)
+    for name, scene in {"screen": setup.ScreenScene, "keys": setup.KeysScene}.items():
+        out[name] = scene(app)
+        out[name].on_enter()
+    out["testcard"] = setup.TestCardScene(app)
+    out["testcard"].on_enter()
+    for name, start in {
+        "hold-install": lambda: out["install-mode"].choose("new"),
+        "hold-update": lambda: out["install-mode"].choose("update"),
+        "hold-key": lambda: setup.offer_key(app, key),
+        "hold-remove": lambda: out["keys"].choose(key["fp"]),
+    }.items():
+        lib.songs = []  # straight to the last question
+        scene = out[name] = panels.HoldScene(app)
+        ask = lambda *a, on_no=None, scene=scene: scene.ask(*a, on_no)  # noqa: E731
+        monkeypatch.setattr(app, "ask_hold", ask, raising=False)
+        monkeypatch.setattr(app, "scene_name", lambda: "library", raising=False)
+        start()
+        lib.songs = SONGS
     return out
 
 

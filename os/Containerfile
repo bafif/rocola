@@ -3,6 +3,22 @@
 # (requiere binfmt/qemu para linux/386 en hosts no-i386)
 #
 # bookworm a propósito: Debian 13 (trixie) discontinuó kernel/booteable i386.
+#
+# switchres calcula el modeline de cada tubo de 15 kHz (display/rocola-display-setup). No está
+# en Debian: se compila acá aparte, desde un commit fijo, sin X ni KMS (solo hace la cuenta), y
+# a la imagen pasa nada más que el programa.
+FROM docker.io/i386/debian:bookworm AS switchres
+ARG SWITCHRES_COMMIT=fa18d11c948adea2787036d8d20ad532f9fd6cc0
+RUN set -eux; \
+    apt-get -o Acquire::Retries=5 update; \
+    apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates g++ git make pkg-config; \
+    git init -q /src; cd /src; \
+    git fetch -q --depth 1 https://github.com/antonioginer/switchres.git "$SWITCHRES_COMMIT"; \
+    git checkout -q FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "$SWITCHRES_COMMIT"; \
+    make switchres; strip switchres; \
+    ./switchres 640 480 60 --calc --monitor generic_15 | grep -i modeline
+
 FROM docker.io/i386/debian:bookworm
 
 LABEL org.opencontainers.image.title="rocola-os" \
@@ -72,6 +88,9 @@ RUN useradd -m -s /bin/bash rocola \
 COPY app/                /tmp/stage/opt/rocola/
 COPY installer/          /tmp/stage/opt/rocola-installer/
 COPY display/            /tmp/stage/opt/rocola-display/
+COPY samples/            /tmp/stage/opt/rocola-samples/
+COPY --from=switchres /src/switchres /usr/local/bin/switchres
+COPY --from=switchres /src/LICENSE* /usr/share/doc/switchres/
 # --- Overlay de configuración del SO --------------------------------------
 COPY os/rootfs-overlay/  /tmp/stage/
 RUN set -eux; \
@@ -84,21 +103,23 @@ RUN set -eux; \
 RUN set -eux; \
     chmod +x /usr/local/bin/* /opt/rocola-installer/rocola-install /opt/rocola-display/rocola-display-setup \
              /opt/rocola-display/rocola-edid \
-             /etc/grub.d/11_rocola_noui; \
+             /etc/grub.d/06_rocola /etc/grub.d/11_rocola_noui \
+             /etc/initramfs-tools/hooks/rocola /etc/initramfs-tools/scripts/init-top/rocola-splash; \
     ln -sf /opt/rocola-installer/rocola-install   /usr/local/bin/rocola-install; \
     ln -sf /opt/rocola-display/rocola-display-setup /usr/local/bin/rocola-display-setup; \
-    install -d -o rocola -g rocola /music; \
+    install -d -o rocola -g rocola /music /opt/rocola/music; \
     install -d -o rocola -g rocola /var/lib/rocola-mpd /var/lib/rocola-mpd/playlists; \
     chown rocola:rocola /home/rocola/.bash_profile; \
-    chown rocola:rocola /etc/rocola/audio.conf /etc/rocola/language.conf /etc/rocola/theme.conf
+    cd /etc/rocola; chown rocola:rocola audio.conf controls.conf language.conf settings.conf theme.conf
 
 # --- Control: el usuario de la rocola puede leer y cargar todo lo que usa ---
 # Si esto falla, la imagen arrancaría a una consola o a un bucle de login: mejor cortar acá.
 RUN su rocola -s /bin/bash -c 'set -eu; \
     for f in /etc/mpd.conf /etc/rocola/display.conf /etc/X11/Xwrapper.config ~/.bash_profile; do test -r "$f"; done; \
-    for f in session lang audio-default bt-pair; do test -r "/usr/local/bin/rocola-$f" -a -x "/usr/local/bin/rocola-$f"; done; \
+    for f in session lang audio-default bt-pair start-sound; do test -r "/usr/local/bin/rocola-$f" -a -x "/usr/local/bin/rocola-$f"; done; \
     test -e /usr/lib/systemd/user/dbus.socket; \
-    test -w /etc/rocola/language.conf -a -w /etc/rocola/theme.conf -a -w /etc/rocola/audio.conf -a -w /var/lib/rocola-mpd -a -w ~; \
+    for f in audio controls language settings theme; do test -w "/etc/rocola/$f.conf"; done; \
+    test ! -w /etc/rocola/display.conf -a -w /var/lib/rocola-mpd -a -w /music -a -w ~; \
     cd /opt/rocola && PYTHONDONTWRITEBYTECODE=1 SDL_VIDEODRIVER=dummy python3 -c "import rocola.app"'
 
 # --- Dependencias Python de la app (pygame-ce vía apt) --------------------
@@ -112,7 +133,8 @@ RUN set -eux; \
     ln -sf /lib/systemd/system/multi-user.target /etc/systemd/system/default.target; \
     mkdir -p /etc/systemd/system/multi-user.target.wants; \
     for unit in rocola-hostname.service rocola-display-setup.service rocola-selftest.service \
-                rocola-music-import.service rocola-ssh.service systemd-networkd.service \
+                rocola-music-import.service rocola-ssh.service rocola-boot-ok.path \
+                systemd-networkd.service \
                 bluetooth.service; do \
         if   [ -e "/etc/systemd/system/$unit" ]; then src="/etc/systemd/system/$unit"; \
         elif [ -e "/lib/systemd/system/$unit"  ]; then src="/lib/systemd/system/$unit"; \
@@ -143,12 +165,11 @@ RUN set -eux; \
     rm -f /etc/systemd/system/multi-user.target.wants/mpd.service; \
     systemctl --global enable wireplumber.service pipewire.socket pipewire-pulse.socket 2>/dev/null || true
 
-# --- SSH: instalado pero APAGADO por defecto (opt-in con rocola.ssh) -------
-# El Release es público: sshd NO debe arrancar salvo que se pida explícitamente
-# (entrada de GRUB "Troubleshooting (SSH)"). rocola-ssh.service lo prende sólo si
-# 'rocola.ssh' está en la cmdline. Acá: (1) deshabilitamos el autostart que mete
-# el postinst de openssh, (2) borramos las host keys fijas (se regeneran en RAM
-# al habilitar SSH, así no se shippean claves compartidas), (3) fijamos permisos
+# --- SSH: instalado pero APAGADO mientras no haya una clave -----------------
+# El Release es público: sshd NO debe arrancar solo. rocola-ssh.service lo prende si hay una
+# clave aceptada en la pantalla (rocola-keys). Acá: (1) deshabilitamos el autostart que mete
+# el postinst de openssh, (2) borramos las host keys fijas (se generan al
+# habilitar SSH, así no se shippean claves compartidas), (3) fijamos permisos
 # de la authorized_keys de root (StrictModes de sshd).
 RUN set -eux; \
     rm -f /etc/systemd/system/multi-user.target.wants/ssh.service \
@@ -165,7 +186,12 @@ RUN set -eux; \
 # build se corta acá: una imagen así arranca hasta el initramfs y se queda sin raíz.
 RUN set -eux; \
     update-initramfs -u -k all; \
-    for i in /boot/initrd.img-*; do lsinitramfs "$i" | grep -qx 'scripts/live'; done
+    for i in /boot/initrd.img-*; do \
+        lsinitramfs "$i" > /tmp/initrd.txt; \
+        grep -qx 'scripts/live' /tmp/initrd.txt; \
+        grep -q 'plymouth/themes/rocola/en.png' /tmp/initrd.txt; \
+        rm /tmp/initrd.txt; \
+    done
 
 # La imagen no "corre" como contenedor normal: su filesystem es el rootfs del SO.
 CMD ["/bin/bash"]

@@ -1,0 +1,7 @@
+# Cambia el tipo de pantalla que la app pide en /run/rocola/display.request.
+[Unit]
+Description=Rocola — cambiar el tipo de pantalla
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/rocola-display-apply

@@ -1,0 +1,8 @@
+[Unit]
+Description=Rocola — este arranque anduvo
+ConditionPathExists=/boot/grub/grubenv
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/rocola-boot-ok

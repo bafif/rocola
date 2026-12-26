@@ -1,0 +1,54 @@
+#!/bin/bash
+# rocola-display-apply — cambia el tipo de pantalla que la app pide en /run/rocola/display.request.
+#
+#   try auto|vga|crt15|tv [ntsc|pal]   lo deja a prueba: la app muestra la carta de ajuste
+#   confirm                            alguien la vio y apretó un botón: queda
+#   revert                             nadie apretó: vuelve lo de antes
+#
+# Lo arranca la app con rocola-display-apply.service (polkit le permite solo eso). Después de
+# `try` y de `revert` la app se cierra y la sesión la abre de nuevo, con la señal nueva.
+# ROCOLA_ROOT, como en rocola-display-setup (tests).
+set -euo pipefail
+
+ROOT="${ROCOLA_ROOT:-}"
+REQUEST=$ROOT/run/rocola/display.request
+CONF=$ROOT/etc/rocola/display.conf
+TRY=$ROOT/etc/rocola/display.try
+SETUP="${ROCOLA_DISPLAY_SETUP:-/usr/local/bin/rocola-display-setup}"
+
+# set_value <archivo> <CLAVE> <valor>: la cambia en su línea, o la agrega.
+set_value() {
+    if grep -q "^$2=" "$1"; then sed -i "s/^$2=.*/$2=$3/" "$1"; else echo "$2=$3" >> "$1"; fi
+}
+
+if [ -L "$REQUEST" ] || [ ! -f "$REQUEST" ]; then exit 1; fi
+read -r verb mode standard _ < <(head -c 100 -- "$REQUEST"; echo)
+case "$verb" in
+    try)
+        case "$mode" in auto | vga | crt15 | tv) ;; *) exit 1 ;; esac
+        cp "$CONF" "$TRY"
+        set_value "$TRY" MODE "$mode"
+        case "$standard" in
+            ntsc | pal) set_value "$TRY" TV_STANDARD "$standard" ;;
+            "") ;;
+            *) exit 1 ;;
+        esac
+        # Si la rocola estaba en modo seguro, el próximo arranque vuelve a probar la placa.
+        if [ -f "$ROOT/boot/grub/grubenv" ] && [ "$mode" != vga ]; then
+            grub-editenv "$ROOT/boot/grub/grubenv" unset rocola_safe || true
+        fi
+        "$SETUP" --try
+        ;;
+    confirm)
+        # Sin nada a prueba, lo que se confirma es lo que se detectó solo: 15 kHz.
+        if [ -f "$TRY" ]; then mv "$TRY" "$CONF"; else set_value "$CONF" MODE crt15; fi
+        sync
+        "$SETUP"
+        ;;
+    revert)
+        # Lo mismo al revés: no era un tubo, y no se vuelve a probar en cada arranque.
+        if [ -f "$TRY" ]; then rm -f "$TRY"; else set_value "$CONF" MODE vga; fi
+        "$SETUP"
+        ;;
+    *) exit 1 ;;
+esac

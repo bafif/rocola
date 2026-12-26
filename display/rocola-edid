@@ -6,6 +6,11 @@
 # leer. Un EDID vale si empieza con la cabecera fija 00 FF FF FF FF FF FF 00 y sus primeros
 # 128 bytes suman 0 módulo 256: un cable VGA en mal estado suele entregarlo corrupto.
 #
+# Con --kind, después del conector va qué pantalla es:
+#   lcd     EDID digital, o analógico que no pasa de 84 Hz
+#   crt     monitor de tubo: analógico que acepta 85 Hz o más
+#   crt15   acepta 15 kHz: un monitor de arcade o un TV con entrada de PC
+#
 # Salida: una línea por conector, "<conector> <nombre del monitor>"; el nombre falta si el
 # EDID no lo trae. Sale con 1 si no encontró ninguno. ROCOLA_DRM_DIR cambia el directorio
 # que se recorre (los tests usan uno falso).
@@ -38,6 +43,25 @@ monitor_name() {
     done
 }
 
+# Qué pantalla es. El byte 20 dice si la entrada es digital (bit 7); el descriptor 0xFD, los
+# rangos: vertical mínima y máxima en Hz y horizontal mínima y máxima en kHz.
+monitor_kind() {
+    local -a b=("$@")
+    local off
+    if ((b[20] & 128)); then echo lcd; return 0; fi
+    for off in 54 72 90 108; do
+        if [ "${b[off]}" -eq 0 ] && [ "${b[off + 1]}" -eq 0 ] && [ "${b[off + 3]}" -eq 253 ]; then
+            if [ "${b[off + 7]}" -gt 0 ] && [ "${b[off + 7]}" -le 16 ]; then echo crt15
+            elif [ "${b[off + 6]}" -ge 85 ]; then echo crt
+            else echo lcd; fi
+            return 0
+        fi
+    done
+    echo lcd
+}
+
+kinds=no
+[ "${1:-}" != --kind ] || kinds=yes
 found=0
 for f in "$DRM_DIR"/card*-*/edid; do
     [ -r "$f" ] || continue
@@ -53,6 +77,7 @@ for f in "$DRM_DIR"/card*-*/edid; do
     conn="${conn##*/}"
     conn="${conn#card*-}"
     name="$(monitor_name "${bytes[@]}")"
+    [ "$kinds" = no ] || conn+=" $(monitor_kind "${bytes[@]}")"
     echo "$conn${name:+ $name}"
     found=$((found + 1))
 done

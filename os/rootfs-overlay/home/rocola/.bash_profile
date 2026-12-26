@@ -36,18 +36,30 @@ case "$(tty)" in
             now=$(date +%s)
             recent=$(awk -v now="$now" 'now - $1 < 120' "$starts" 2>/dev/null | wc -l)
             if [ "$recent" -ge 5 ]; then
+                clear
                 echo
                 if [ "$(rocola-lang 2>/dev/null)" = es ]; then
-                    echo "La interfaz de la rocola se cerró 5 veces en 2 minutos: no se vuelve a abrir sola."
-                    echo "  Por qué:      journalctl -b | grep -iE 'startx|Xorg|rocola-session'"
-                    echo "                less /var/log/Xorg.0.log  (o ~/.local/share/xorg/Xorg.0.log)"
-                    echo "  Reintentar:   rm $starts; exit"
+                    echo "  LA ROCOLA NO PUDO ABRIR SU PANTALLA"
+                    echo
+                    echo "  Apagala, esperá diez segundos y prendela de nuevo."
+                    echo "  Si vuelve a pasar, sacale una foto a esta pantalla."
+                    echo
+                    echo
+                    echo "  Para quien sepa de computadoras:"
                 else
-                    echo "The jukebox screen closed 5 times in 2 minutes: it will not open again on its own."
-                    echo "  Why:          journalctl -b | grep -iE 'startx|Xorg|rocola-session'"
-                    echo "                less /var/log/Xorg.0.log  (or ~/.local/share/xorg/Xorg.0.log)"
-                    echo "  Try again:    rm $starts; exit"
+                    echo "  THE JUKEBOX COULD NOT OPEN ITS SCREEN"
+                    echo
+                    echo "  Turn it off, wait ten seconds and turn it on again."
+                    echo "  If it happens again, take a photo of this screen."
+                    echo
+                    echo
+                    echo "  For someone who knows computers:"
                 fi
+                echo "    journalctl -b | grep -iE 'startx|Xorg|rocola-session'"
+                echo "    less /var/log/Xorg.0.log  (~/.local/share/xorg/Xorg.0.log)"
+                echo "    rm $starts; exit"
+                grep -hE '^\[.*\(EE\)' ~/.local/share/xorg/Xorg.0.log /var/log/Xorg.0.log 2>/dev/null \
+                    | tail -n 3 | cut -c1-76 | sed 's/^/    /'
                 echo
             else
                 { tail -n 9 "$starts" 2>/dev/null; echo "$now"; } >"$starts.new" \

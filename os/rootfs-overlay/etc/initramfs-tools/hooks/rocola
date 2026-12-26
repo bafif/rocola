@@ -1,0 +1,7 @@
+#!/bin/sh
+# The boot logo: the initramfs needs somewhere to write the picture of the chosen language
+# (scripts/init-top/rocola-splash); Plymouth's own hook takes the rest of the theme.
+[ "$1" != prereqs ] || exit 0
+. /usr/share/initramfs-tools/hook-functions
+mkdir -p "$DESTDIR/usr/share/plymouth/themes/rocola"
+cp /usr/share/plymouth/themes/rocola/*.png "$DESTDIR/usr/share/plymouth/themes/rocola/"

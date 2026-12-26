@@ -3,6 +3,10 @@
 # host .venv (x86-64 wheels) would otherwise be copied into the i386 image
 # through `COPY app/ /opt/rocola/`.
 .git
+# Music put there to come with your own image goes in only with `make rootfs WITH_MUSIC=1`: a song
+# left in that folder must not end up in an image that others download.
+os/rootfs-overlay/opt/rocola/music/*
+!os/rootfs-overlay/opt/rocola/music/.gitkeep
 out/
 build/
 dist/

@@ -308,17 +308,218 @@ CATALOG: dict[str, dict[str, str]] = {
     # Both words, so whoever does not read the current language still finds it.
     "menu.language": {"es": "Idioma / Language", "en": "Language / Idioma"},
     "menu.language_name": {"es": "Español", "en": "English"},
+    "header.install": {"es": "INSTALAR EN DISCO", "en": "INSTALL TO DISK"},
+    "header.installing": {"es": "INSTALANDO", "en": "INSTALLING"},
+    "header.installed": {"es": "LISTO", "en": "DONE"},
+    "header.screen": {"es": "TIPO DE PANTALLA", "en": "TYPE OF SCREEN"},
+    "header.keys": {"es": "ACCESO POR RED", "en": "NETWORK ACCESS"},
+    "menu.screen": {"es": "Tipo de pantalla", "en": "Type of screen"},
+    "legend.hold_install": {"es": "Instalar (mantener)", "en": "Install (hold)"},
+    "legend.hold_accept": {"es": "Aceptar (mantener)", "en": "Accept (hold)"},
+    "legend.hold_remove_key": {"es": "Quitar (mantener)", "en": "Remove (hold)"},
+    "legend.restart": {"es": "Reiniciar", "en": "Restart"},
+    "legend.keys": {"es": "Ver las claves", "en": "See the keys"},
+    "install.looking": {
+        "es": "Mirando qué hay en cada disco…",
+        "en": "Looking at what is on each disk…",
+    },
+    "install.which": {
+        "es": "Elegí el disco donde va a vivir la rocola. El pendrive no aparece.",
+        "en": "Choose the disk the jukebox will live on. The USB stick is not listed.",
+    },
+    "install.no_disks": {
+        "es": "No encontré ningún disco además del pendrive.",
+        "en": "I found no disk besides the USB stick.",
+    },
+    "install.no_probe": {
+        "es": "No pude mirar los discos. Apagá, prendé y probá de nuevo.",
+        "en": "I could not look at the disks. Turn off, turn on and try again.",
+    },
+    "install.empty": {"es": "vacío", "en": "empty"},
+    "install.used": {"es": "{size} ocupados", "en": "{size} used"},
+    "install.small": {"es": "muy chico", "en": "too small"},
+    "install.small_detail": {
+        "es": "Hace falta un disco de 14 GB o más.",
+        "en": "A disk of 14 GB or more is needed.",
+    },
+    "install.found": {
+        "es": "En este disco ya hay una rocola: versión {version}, con {n} canciones.",
+        "en": "There is a jukebox on this disk already: version {version}, with {n} songs.",
+    },
+    "install.found_cut": {
+        "es": "En este disco quedó una rocola a medio actualizar, con {n} canciones.",
+        "en": "There is a half updated jukebox on this disk, with {n} songs.",
+    },
+    "install.keeps": {
+        "es": "Actualizar conserva la música y los ajustes: botones, parlantes, pantalla y tema.",
+        "en": "Updating keeps the music and the settings: buttons, speakers, screen and theme.",
+    },
+    "install.update": {"es": "Actualizar esta rocola", "en": "Update this jukebox"},
+    "install.update_detail": {"es": "conserva todo", "en": "keeps everything"},
+    "install.new": {"es": "Instalar de cero", "en": "Install from scratch"},
+    "install.new_detail": {"es": "borra todo", "en": "erases everything"},
+    "install.music": {
+        "es": "Cargaste {n} canciones mientras probabas. ¿Las llevamos a la rocola instalada?",
+        "en": "You loaded {n} songs while trying it. Shall we take them to the installed jukebox?",
+    },
+    "install.music_yes": {"es": "Sí, copiarlas al disco", "en": "Yes, copy them to the disk"},
+    "install.music_no": {"es": "No, empezar sin música", "en": "No, start without music"},
+    "install.will_erase": {"es": "Se va a borrar entero.", "en": "It will be erased completely."},
+    "install.inside": {"es": "Adentro tiene: {what}", "en": "Inside there is: {what}"},
+    "install.will_use_empty": {
+        "es": "Está vacío: no se pierde nada.",
+        "en": "It is empty: nothing is lost.",
+    },
+    "install.will_update": {
+        "es": "Se cambia el programa por el de este pendrive.",
+        "en": "The program is replaced by the one on this stick.",
+    },
+    "install.step.partition": {"es": "Preparando el disco", "en": "Getting the disk ready"},
+    "install.step.format": {"es": "Preparando el disco", "en": "Getting the disk ready"},
+    "install.step.copy": {
+        "es": "Copiando la rocola al disco",
+        "en": "Copying the jukebox to the disk",
+    },
+    "install.step.music": {"es": "Copiando la música", "en": "Copying the music"},
+    "install.step.music_n": {
+        "es": "Copiando la música: {done} de {total}",
+        "en": "Copying the music: {done} of {total}",
+    },
+    "install.step.boot": {
+        "es": "Dejando el disco listo para arrancar",
+        "en": "Making the disk ready to start",
+    },
+    "install.remote": {
+        "es": "Me están instalando desde otra computadora",
+        "en": "Another computer is installing me",
+    },
+    "install.short_name": {"es": "Rocola {name}", "en": "Jukebox {name}"},
+    "install.keep_on": {"es": "NO LA APAGUES", "en": "DO NOT TURN IT OFF"},
+    "install.left": {"es": "faltan unos {n} minutos", "en": "about {n} minutes left"},
+    "install.left_one": {"es": "falta un minuto", "en": "one minute left"},
+    "install.done": {"es": "La rocola quedó instalada", "en": "The jukebox is installed"},
+    "install.done_do": {
+        "es": "Sacá el pendrive y apretá Elegir para reiniciar.",
+        "en": "Take the USB stick out and press Choose to restart.",
+    },
+    "install.failed": {"es": "No se pudo instalar", "en": "It could not be installed"},
+    "install.failed_do": {
+        "es": "Probá de nuevo o con otro disco. Si se repite, sacale una foto a esta pantalla.",
+        "en": "Try again or with another disk. If it happens again, take a photo of this screen.",
+    },
+    "install.no_start": {"es": "El instalador no arrancó.", "en": "The installer did not start."},
+    "screen.intro": {
+        "es": "Se reconoce sola. Si elegís otra y no ves nada, esperá 15 segundos: vuelve.",
+        "en": "It is recognized by itself. If you pick another and see nothing, wait 15 seconds.",
+    },
+    "screen.auto": {"es": "Automática", "en": "Automatic"},
+    "screen.vga": {"es": "Monitor de PC", "en": "PC monitor"},
+    "screen.crt15_60": {"es": "Arcade o TV de tubo, 60 Hz", "en": "Arcade or tube TV, 60 Hz"},
+    "screen.crt15_50": {"es": "Arcade o TV de tubo, 50 Hz", "en": "Arcade or tube TV, 50 Hz"},
+    "screen.tv": {"es": "TV con un conversor de VGA", "en": "TV with a VGA converter"},
+    "screen.current": {"es": "en uso", "en": "in use"},
+    "screen.failed": {
+        "es": "No se pudo cambiar la pantalla.",
+        "en": "The screen could not be changed.",
+    },
+    "screen.safe_mode": {
+        "es": "La rocola arrancó en modo seguro. Apagala, prendela y elegilo de nuevo.",
+        "en": "The jukebox started in safe mode. Turn it off and on, and choose it again.",
+    },
+    "screen.card": {
+        "es": "¿Se ve bien? Apretá cualquier botón",
+        "en": "Does it look right? Press any button",
+    },
+    "screen.card_wait": {
+        "es": "Si no, en {seconds} segundos vuelve sola",
+        "en": "If not, it goes back by itself in {seconds} seconds",
+    },
+    "keys.intro": {
+        "es": "Quien tenga una de estas claves puede entrar a esta rocola por la red.",
+        "en": "Whoever has one of these keys can enter this jukebox over the network.",
+    },
+    "keys.none": {
+        "es": "No hay claves: nadie puede entrar por la red.",
+        "en": "There are no keys: nobody can enter over the network.",
+    },
+    "keys.remove": {"es": "quitar", "en": "remove"},
+    "keys.remove_detail": {
+        "es": "No va a poder entrar más por la red.",
+        "en": "It will not be able to enter over the network any more.",
+    },
+    "keys.removed": {"es": "Clave quitada", "en": "Key removed"},
+    "keys.accepted": {
+        "es": "Clave aceptada: ya puede entrar por la red",
+        "en": "Key accepted: it can enter over the network now",
+    },
+    "keys.refused": {"es": "Clave rechazada", "en": "Key refused"},
+    "keys.failed": {
+        "es": "No se pudo cambiar el acceso por red.",
+        "en": "The network access could not be changed.",
+    },
+    "keys.offer": {"es": "Este pendrive trae esta clave.", "en": "This USB stick brings this key."},
+    "keys.offer_detail": {
+        "es": "Quien la tenga va a poder entrar a esta rocola por la red y cambiar cualquier cosa.",
+        "en": "Whoever has it can enter this jukebox over the network and change anything.",
+    },
+    "info.access": {"es": "Acceso por red", "en": "Network access"},
+    "info.access_on": {"es": "PRENDIDO: {names}", "en": "ON: {names}"},
+    "info.off": {"es": "APAGADO", "en": "OFF"},
+    "notice.samples": {"es": "Esta es música de muestra", "en": "This is sample music"},
+    "notice.samples_detail": {
+        "es": "Enchufá un pendrive y aparece la tuya",
+        "en": "Plug in a USB stick and yours shows up",
+    },
+    "import.copying": {
+        "es": "Copiando música: {done} de {total}",
+        "en": "Copying music: {done} of {total}",
+    },
+    "import.wait": {"es": "No saques el pendrive", "en": "Do not pull the stick out"},
+    "import.done": {"es": "Listo: sumé una canción", "en": "Done: one song added"},
+    "import.done_many": {"es": "Listo: sumé {new} canciones", "en": "Done: {new} songs added"},
+    "import.nothing_new": {
+        "es": "Todo lo del pendrive ya estaba",
+        "en": "Everything on the stick was here already",
+    },
+    "import.pull": {"es": "Podés sacar el pendrive", "en": "You can pull the stick out"},
+    "import.same": {
+        "es": "{same} ya estaban. Podés sacar el pendrive",
+        "en": "{same} were here already. You can pull the stick out",
+    },
+    "import.some_failed": {
+        "es": "{failed} no se pudieron leer. Podés sacar el pendrive",
+        "en": "{failed} could not be read. You can pull the stick out",
+    },
+    "import.full": {
+        "es": "No hay más lugar: entraron {new} de {total}",
+        "en": "There is no more room: {new} of {total} went in",
+    },
+    "import.full_live": {
+        "es": "En el pendrive hay poco lugar: instalada en un disco entra todo",
+        "en": "There is little room on the stick: installed on a disk everything fits",
+    },
+    "import.full_disk": {
+        "es": "Hacé lugar en Ajustes, Música",
+        "en": "Make room in Settings, Music",
+    },
+    "import.removed": {
+        "es": "Sacaste el pendrive antes de tiempo: entraron {new} de {total}",
+        "en": "The stick was pulled out too soon: {new} of {total} went in",
+    },
+    "import.removed_detail": {
+        "es": "Enchufalo de nuevo y sigue",
+        "en": "Plug it in again and it goes on",
+    },
+    "import.nothing": {
+        "es": "No encontré música en el pendrive",
+        "en": "I found no music on the stick",
+    },
+    "import.nothing_detail": {
+        "es": "Sirven mp3, flac, ogg, m4a, wav, opus y aac",
+        "en": "It takes mp3, flac, ogg, m4a, wav, opus and aac",
+    },
     "menu.install": {"es": "Instalar en disco", "en": "Install to disk"},
     "menu.back": {"es": "Volver", "en": "Back"},
-    "installer.failed": {
-        "es": "No se pudo abrir el instalador.",
-        "en": "Could not open the installer.",
-    },
-    "installer.failed_detail": {
-        "es": "No se pudo abrir el instalador: {detail}",
-        "en": "Could not open the installer: {detail}",
-    },
-    # Audio output
     "audio.pair": {"es": "+  Emparejar Bluetooth...", "en": "+  Pair Bluetooth..."},
     "audio.unavailable": {
         "es": "PipeWire no responde todavía. Reintentá en unos segundos.",

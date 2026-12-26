@@ -493,6 +493,29 @@ class Skin:
             size -= 1
         return size
 
+    def test_card(self, surface: pygame.Surface, lines: list[str]) -> None:
+        """A picture to judge a screen by: a frame at the safe edges and another at the very
+        edge, a circle, a scale from black to white, and what to do."""
+        w, h = surface.get_size()
+        self.panel(surface)
+        line = self.theme.color("on_dark")
+        pygame.draw.rect(surface, line, surface.get_rect(), 1)
+        safe = self.safe_rect(surface)
+        pygame.draw.rect(surface, self.theme.color("glow"), safe, max(1, h // 160))
+        pygame.draw.circle(surface, line, (w // 2, h // 2), safe.h * 9 // 20, max(1, h // 160))
+        steps = 8
+        scale = pygame.Rect(0, 0, min(safe.w * 3 // 5, safe.h * 7 // 10), safe.h // 9)
+        scale.midbottom = (w // 2, h // 2 - self.line_height(max(16, h // 14)))
+        for i in range(steps):
+            grey = 255 * i // (steps - 1)
+            left = scale.x + scale.w * i // steps
+            surface.fill((grey,) * 3, (left, scale.y, scale.w // steps + 1, scale.h))
+        y = scale.bottom + max(6, h // 30)
+        for i, text in enumerate(lines):
+            size = max(14, h // 18) if i == 0 else max(12, h // 24)
+            for part in self.wrap(text, size, min(safe.w * 4 // 5, safe.h * 7 // 10)):
+                y = self.text(surface, part, (w // 2, y), size, align="center").bottom
+
     def more(self, surface, tip: tuple[int, int], size: int, up: bool) -> None:
         """The mark of a list that goes on: a triangle whose base is at `tip`."""
         x, y = tip

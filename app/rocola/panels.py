@@ -208,7 +208,8 @@ class OwnerScene(ListScene):
         out += [("language", t("menu.language"), t("menu.language_name"))]
         use = t("use.venue" if app.settings.venue else "use.home")
         out += [("use", t("menu.use"), use), ("wizard", t("menu.wizard"), "")]
-        out += [("inputtest", t("menu.inputtest"), ""), ("info", t("menu.info"), "")]
+        out += [("inputtest", t("menu.inputtest"), ""), ("screen", t("menu.screen"), "")]
+        out += [("info", t("menu.info"), "")]
         if sysinfo.is_live():  # an installed jukebox has nothing to clone from
             out.append(("install", t("menu.install"), ""))
         return out + [("off", t("menu.off"), ""), ("back", t("menu.back"), "")]
@@ -231,8 +232,6 @@ class OwnerScene(ListScene):
     def choose(self, key):
         if self.change(key, 1):
             self.reload()
-        elif key == "install":
-            self.notice = self.app.launch_installer()
         elif key == "off":
             self.app.ask_hold(
                 t("header.off"),
@@ -317,8 +316,9 @@ class HoldScene(PanelScene):
 
     wants_hold = True
 
-    def ask(self, title, lines, seconds, on_yes, back, legend) -> None:
+    def ask(self, title, lines, seconds, on_yes, back, legend, on_no=None) -> None:
         self.title, self.lines, self.seconds = title, lines, seconds
+        self.on_no = on_no
         self.on_yes, self.back, self.legend = on_yes, back, legend
         self._done = False
 
@@ -330,7 +330,11 @@ class HoldScene(PanelScene):
 
     def handle(self, action):
         if action in (actions.BACK, actions.LEFT, actions.MENU) and not self._done:
-            self.app.set_scene(self.back)
+            if self.on_no is not None:
+                self._done = True
+                self.on_no()
+            else:
+                self.app.set_scene(self.back)
 
     @property
     def animating(self) -> bool:
@@ -723,7 +727,7 @@ class MusicScene(ListScene):
 
     @property
     def root(self) -> Path:
-        return Path(self.app.config.music_dir)
+        return self.app.music_root()
 
     def on_enter(self):
         if self.app.came_from != "hold":
@@ -978,11 +982,12 @@ class WizardScene(PanelScene):
             skin.text(surface, label, (x, top + 2 * r), small, tone, "body", cell_w - 4, "center")
 
 
-def power_off() -> str | None:
-    """Turn the PC off; what went wrong, or None when it is on its way."""
+def power_off(verb: str = "poweroff") -> str | None:
+    """Turn the PC off (or restart it: "reboot"); what went wrong, or None when it is on its
+    way."""
     try:
         r = subprocess.run(
-            ["systemctl", "poweroff", "--no-ask-password"],
+            ["systemctl", verb, "--no-ask-password"],
             capture_output=True,
             text=True,
             timeout=10,

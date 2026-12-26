@@ -2,19 +2,33 @@
 # rocola-display-setup — configura el video de la rocola según el tipo de monitor.
 #
 # Lo corre un servicio oneshot antes de arrancar Xorg/la UI. Como X todavía no
-# está corriendo, no usa xrandr: genera un snippet de Xorg con los modelines
-# adecuados (VGA/moderno por EDID, o CRT 15 kHz con modelines fijos).
+# está corriendo, no usa xrandr: genera un snippet de Xorg con lo que corresponde a la pantalla
+# conectada, y le cuenta a la app cuál es en /run/rocola-system/display.json:
 #
-# Lee /etc/rocola/display.conf (MODE = auto|vga|crt15). Ver docs/05.
+#   {"kind": "lcd|crt|crt15|tv", "mode": "auto|vga|crt15|tv", "name": "…", "confirm": false,
+#    "kms": true}
+#
+# `kind` elige la variante del tema. Con `confirm`, la app muestra una carta de ajuste: si nadie
+# aprieta un botón en 15 segundos, la señal vuelve sola a la de un monitor de PC. Pasa cuando se
+# elige un tipo en «Tipo de pantalla» y cuando hay algo en la salida VGA que no dice qué es, que
+# casi siempre es un TV o un arcade: ahí se prueba primero 15 kHz, porque 15 kHz en un monitor
+# de PC solo da «fuera de rango», y la señal de PC mucho rato en un tubo de 15 kHz lo puede dañar.
+#
+# Lee /etc/rocola/display.conf (MODE = auto|vga|crt15|tv). Con --try usa display.try, lo que se
+# está probando; un arranque normal lo descarta, así que cortar la luz también vuelve atrás.
+# Ver docs/05.
 #
 # ROCOLA_ROOT antepone un directorio a todas las rutas del sistema (/etc, /opt, /proc, /dev,
-# /sys) y ROCOLA_UDEVADM cambia el udevadm que se llama: los tests corren el script sobre un
-# árbol falso (os/tests/display-setup.sh).
+# /sys, /run) y ROCOLA_UDEVADM y ROCOLA_SWITCHRES cambian los programas que se llaman: los tests
+# corren el script sobre un árbol falso (os/tests/display-setup.sh).
 set -euo pipefail
 
 ROOT="${ROCOLA_ROOT:-}"
 UDEVADM="${ROCOLA_UDEVADM:-udevadm}"
+SWITCHRES="${ROCOLA_SWITCHRES:-switchres}"
 CONF=$ROOT/etc/rocola/display.conf
+TRY=$ROOT/etc/rocola/display.try
+STATE=$ROOT/run/rocola-system/display.json
 MODELINES_DIR=$ROOT/opt/rocola-display/modelines
 EDID_READER=$ROOT/opt/rocola-display/rocola-edid
 OUT=$ROOT/etc/X11/xorg.conf.d/10-rocola-display.conf
@@ -24,6 +38,13 @@ export ROCOLA_DRM_DIR="$ROOT/sys/class/drm"
 MODE=auto
 TV_STANDARD=ntsc
 PREFERRED_RES=
+CONFIRM=false
+if [ "${1:-}" = --try ] && [ -f "$TRY" ]; then
+    CONF="$TRY"
+    CONFIRM=true
+elif [ -e "$TRY" ]; then
+    rm -f "$TRY" 2>/dev/null || true
+fi
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF" || true
 
@@ -83,92 +104,194 @@ device_section() {
     echo "rocola-display-setup: driver de video = $DRIVER $( [ "$DRIVER" = modesetting ] && echo '(KMS)' || echo '(sin KMS)')" >&2
 }
 
+# --- Qué hay conectado ---------------------------------------------------------
+# Sale de los conectores DRM, que existen solo con KMS. CONNECTORS guarda los enchufados;
+# FOUND_KIND, FOUND_ON y FOUND_NAME, la pantalla elegida.
+CONNECTORS=()
+FOUND_KIND=unknown FOUND_ON="" FOUND_NAME=""
+connected() {
+    local f name
+    for f in "$ROCOLA_DRM_DIR"/card*-*/status; do
+        [ -r "$f" ] && [ "$(cat "$f")" = connected ] || continue
+        name="${f%/status}"; name="${name##*/}"
+        echo "${name#card*-}"
+    done
+}
+look_for_screens() {
+    local conn kind name
+    # i915 sondea los conectores en segundo plano: el EDID puede tardar un poco más que card0.
+    for _ in 1 2 3 4 5 6; do
+        mapfile -t CONNECTORS < <(connected)
+        [ "${#CONNECTORS[@]}" -eq 0 ] || break
+        [ -n "$ROOT" ] || sleep 0.5
+    done
+    # Una salida de TV de la placa no deja dudas.
+    for conn in "${CONNECTORS[@]}"; do
+        case "$conn" in
+            Composite-* | SVIDEO-* | Component-* | TV-* | DIN-*)
+                FOUND_KIND=tv FOUND_ON="$conn"
+                return 0
+                ;;
+        esac
+    done
+    if read -r conn kind name < <("$EDID_READER" --kind 2>/dev/null); then
+        FOUND_KIND="$kind" FOUND_ON="$conn" FOUND_NAME="$name"
+        return 0
+    fi
+    for conn in "${CONNECTORS[@]}"; do
+        case "$conn" in
+            VGA-* | DVI-I-* | DVI-A-*)
+                FOUND_KIND=silent FOUND_ON="$conn"
+                return 0
+                ;;
+        esac
+    done
+    FOUND_ON="${CONNECTORS[0]:-}"
+}
+
+# El nombre que Xorg le da a un conector: HDMI-A-1 es HDMI-1. Una sección Monitor con ese
+# nombre se aplica a esa salida; con otro cualquiera, Xorg la ignora.
+x_name() {
+    local n="${1:-}"
+    n="${n/HDMI-A-/HDMI-}"
+    n="${n/HDMI-B-/HDMI-}"
+    echo "${n:-rocola}"
+}
+
+# Un modo de los que la pantalla dice aceptar, que no obligue a una PC vieja a dibujar 1080
+# líneas por cuadro: la primera de la lista que esté, o nada (Xorg usa el preferido).
+modest_mode() {
+    local modes native wanted
+    modes="$(cat "$ROCOLA_DRM_DIR"/card*-"$FOUND_ON"/modes 2>/dev/null || true)"
+    native="$(head -n1 <<<"$modes")"
+    case "$1" in
+        crt) set -- 800x600 640x480 ;;
+        *)
+            [ "${native%x*}" -gt 1366 ] 2>/dev/null || return 0
+            set -- 1280x720 1360x768 1280x800 1280x1024 1024x768
+            ;;
+    esac
+    for wanted in "$@"; do
+        if grep -qx "$wanted" <<<"$modes"; then echo "$wanted"; return 0; fi
+    done
+}
+
 # Con fbdev, Xorg tiene que usar EXACTAMENTE el formato de píxel del framebuffer del
 # firmware (efifb/vesafb), que no puede cambiar de modo. Por defecto Xorg pide depth 24
 # sobre 32 bpp; sobre un framebuffer de 16 bpp X muere con "FBIOPUT_VSCREENINFO
 # succeeded but modified mode" / "AddScreen/ScreenInit failed". Con 24 bpp no hay
 # arreglo de este lado (Xorg 21 no acepta fbbpp 24): por eso GRUB pide 32 o 16 bpp por
 # BIOS (image/build-image.sh), y si igual queda en 24 se usa 'vesa' (ver arriba). Con KMS (modesetting) el driver elige el modo.
-screen_section() {
-    [ "$DRIVER" = fbdev ] || return 0
-    local bpp="$FB_BPP" depth
-    case "$bpp" in
-        16) depth=16 ;;
-        8)  depth=8 ;;
-        24) echo "rocola-display-setup: framebuffer de 24 bpp: Xorg/fbdev no lo soporta por UEFI; probá la entrada de GRUB KMS" >&2
-            return 0 ;;
-        *)  return 0 ;;   # 32 bpp (lo que Xorg usa por defecto) o desconocido
-    esac
+screen_section() { # <monitor>
+    local bpp="$FB_BPP" depth=""
+    if [ "$DRIVER" = fbdev ]; then
+        case "$bpp" in
+            16 | 8) depth="$bpp" ;;
+            24) echo "rocola-display-setup: framebuffer de 24 bpp: Xorg/fbdev no lo soporta por UEFI; probá la otra entrada de GRUB" >&2 ;;
+        esac # 32 bpp (lo que Xorg usa por defecto) o desconocido: nada que decir
+    fi
     echo 'Section "Screen"'
     echo '    Identifier "rocola-screen"'
     echo '    Device "rocola-gpu"'
-    echo "    DefaultDepth $depth"
+    echo "    Monitor \"$1\""
+    [ -z "$depth" ] || echo "    DefaultDepth $depth"
     echo 'EndSection'
-    echo "rocola-display-setup: framebuffer de $bpp bpp -> Xorg con DefaultDepth $depth" >&2
+    [ -z "$depth" ] || echo "rocola-display-setup: framebuffer de $bpp bpp -> Xorg con DefaultDepth $depth" >&2
 }
 
-write_vga() {
+write_vga() { # [modo preferido]
+    local monitor
+    monitor="$(x_name "$FOUND_ON")"
     {
-        echo "# VGA / moderno. Driver elegido según haya KMS o no; Xorg toma los modos por EDID."
+        echo "# Generado por rocola-display-setup: señal de monitor de PC. Xorg toma los modos del EDID."
         device_section
-        screen_section
+        screen_section "$monitor"
         echo 'Section "Monitor"'
-        echo '    Identifier "rocola-vga"'
+        echo "    Identifier \"$monitor\""
+        [ -z "${1:-}" ] || echo "    Option \"PreferredMode\" \"$1\""
         echo 'EndSection'
     } > "$OUT"
+}
+
+# Los modelines de 15 kHz: los que calcula switchres para el tubo elegido (MONITOR en
+# display.conf) y los fijos, de respaldo. El primero que sale es el preferido.
+modelines_15k() { # <ancho> <alto> <Hz>
+    local line=""
+    if command -v "$SWITCHRES" >/dev/null 2>&1; then
+        line="$("$SWITCHRES" "$1" "$2" "$3" --calc --monitor "${MONITOR:-generic_15}" 2>/dev/null |
+            sed -n '/^[[:space:]]*modeline/I{p;q}' || true)"
+    fi
+    if [[ "$line" =~ [Mm]odeline[[:space:]]+\"[^\"]*\"[[:space:]]+([0-9.]+)((\ +[0-9]+){8})(.*)$ ]]; then
+        echo "    Modeline \"switchres\" ${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[4]}"
+    fi
+    [ ! -f "$MODELINES_DIR/15khz.conf" ] || grep -h '^[[:space:]]*Modeline' "$MODELINES_DIR/15khz.conf" || true
 }
 
 write_crt15() {
     # Sin resolución elegida, la del estándar de TV: un CRT PAL no muestra los 60 Hz de
     # NTSC (o los muestra rodando).
-    local pref="$PREFERRED_RES"
+    local pref="$PREFERRED_RES" lines monitor size=(640 480 60)
+    monitor="$(x_name "$FOUND_ON")"
+    case "$TV_STANDARD" in pal | PAL) size=(768 576 50) ;; esac
+    lines="$(modelines_15k "${size[@]}")"
     if [ -z "$pref" ]; then
-        case "$TV_STANDARD" in
-            pal | PAL) pref=768x576i_50 ;;
-            *) pref=640x480i_60 ;;
-        esac
+        pref="${size[0]}x${size[1]}i_${size[2]}"
+        ! grep -q '"switchres"' <<<"$lines" || pref=switchres
     fi
     {
-        echo "# CRT 15 kHz — generado por rocola-display-setup (ajustar por monitor)."
-        echo "# El 15 kHz requiere KMS: arrancá la entrada de GRUB 'Rocola — GPU / CRT 15 kHz (KMS)'."
+        echo "# CRT 15 kHz — generado por rocola-display-setup."
+        echo "# El 15 kHz requiere KMS: con el modo seguro (nomodeset) no hay cómo cambiar la señal."
         device_section
-        screen_section
+        screen_section "$monitor"
         echo 'Section "Monitor"'
-        echo '    Identifier "rocola-crt15"'
+        echo "    Identifier \"$monitor\""
         echo '    HorizSync 15.0-16.5'
         echo '    VertRefresh 49-61'
-        if [ -f "$MODELINES_DIR/15khz.conf" ]; then
-            grep -h '^[[:space:]]*Modeline' "$MODELINES_DIR/15khz.conf" || true
-        fi
+        printf '%s\n' "$lines"
         echo "    Option \"PreferredMode\" \"$pref\""
         echo 'EndSection'
     } > "$OUT"
 }
 
+say() { # <kind> <confirm>
+    mkdir -p "${STATE%/*}"
+    local kms=false
+    [ "$DRIVER" != modesetting ] || kms=true
+    local name="${FOUND_NAME//[\"\\]/}"
+    printf '{"kind": "%s", "mode": "%s", "name": "%s", "confirm": %s, "kms": %s}\n' \
+        "$1" "$MODE" "$name" "$2" "$kms" > "$STATE.new"
+    mv -f "$STATE.new" "$STATE"
+}
+
+[ "$DRIVER" != modesetting ] || look_for_screens
 case "$MODE" in
     crt15)
         write_crt15
+        if [ "$DRIVER" = modesetting ]; then say crt15 "$CONFIRM"; else say crt false; fi
+        ;;
+    tv) # un TV detrás de un conversor de VGA: señal de monitor, con la variante de TV del tema
+        write_vga 640x480
+        say tv "$CONFIRM"
         ;;
     vga)
-        write_vga
+        kind=lcd; [ "$FOUND_KIND" != crt ] || kind=crt
+        write_vga "$(modest_mode "$kind")"
+        say "$kind" "$CONFIRM"
         ;;
     auto | *)
-        # Autodetección. Los CRT de 15 kHz no entregan EDID confiable, así que
-        # 'auto' siempre escribe una config VGA segura (Xorg elige el mejor modo
-        # por EDID si lo hay). El 15 kHz se activa explícitamente con MODE=crt15.
-        # El chequeo de EDID sólo sirve para dejar una pista útil en el log. El EDID
-        # se lee de los conectores DRM (rocola-edid), que existen sólo con KMS.
-        write_vga
-        if edids="$("$EDID_READER" 2>/dev/null)"; then
-            while read -r conn name; do
-                echo "rocola-display-setup: EDID de ${name:-un monitor sin nombre} en $conn -> Xorg toma los modos de ahí"
-            done <<<"$edids"
-        elif [ "$DRIVER" != modesetting ]; then
-            echo "rocola-display-setup: sin KMS no hay EDID que leer; el modo es el que dejó el firmware"
-        else
-            echo "rocola-display-setup: sin EDID útil; VGA seguro. Si usás CRT 15 kHz, poné MODE=crt15 en $CONF"
-        fi
+        MODE=auto
+        case "$FOUND_KIND" in
+            crt15) write_crt15; say crt15 false ;;
+            silent) write_crt15; say crt15 true ;;
+            tv) write_vga; say tv false ;;
+            crt | lcd) write_vga "$(modest_mode "$FOUND_KIND")"; say "$FOUND_KIND" false ;;
+            *) write_vga; say lcd false ;;
+        esac
         ;;
 esac
-
+if [ "$DRIVER" != modesetting ]; then
+    echo "rocola-display-setup: sin KMS no hay EDID que leer; el modo es el que dejó el firmware"
+else
+    echo "rocola-display-setup: ${FOUND_ON:-ningún conector}: $FOUND_KIND${FOUND_NAME:+ ($FOUND_NAME)}"
+fi
 echo "rocola-display-setup: MODE=$MODE TV=$TV_STANDARD -> $OUT"

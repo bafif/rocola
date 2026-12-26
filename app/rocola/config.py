@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -18,8 +19,8 @@ ASSETS_DIR = Path(
     os.environ.get("ROCOLA_ASSETS", Path(__file__).resolve().parent.parent / "assets")
 )
 USER_CONFIG = Path(os.environ.get("ROCOLA_CONFIG", "/etc/rocola/rocola.toml"))
-# What rocola-display-setup was told at install time (MODE=auto|vga|crt15; see docs/05).
-DISPLAY_CONF = Path("/etc/rocola/display.conf")
+# What rocola-display-setup found plugged in, at each start (see docs/05).
+DISPLAY_FOUND = Path("/run/rocola-system/display.json")
 
 # The theme chosen in the menu (THEME=<folder>); it wins over rocola.toml's.
 THEME_CONF = Path(os.environ.get("ROCOLA_THEME_CONF", "/etc/rocola/theme.conf"))
@@ -30,17 +31,13 @@ THEME_ORDER = ("ambar", "cromo", "neon", "display")
 DISPLAYS = ("lcd", "crt", "crt15", "tv")
 
 
-def _display_from_conf(path: Path) -> str | None:
-    """ "crt15" when display.conf sets the 15 kHz mode; None otherwise or without the file."""
+def _display_found(path: Path) -> str | None:
+    """The kind of display rocola-display-setup saw; None without its file."""
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
+        kind = json.loads(path.read_text(encoding="utf-8")).get("kind")
+    except (OSError, ValueError, AttributeError):
         return None
-    for line in lines:
-        key, _, value = line.partition("=")
-        if key.strip() == "MODE" and value.strip().strip("'\"") == "crt15":
-            return "crt15"
-    return None
+    return kind if kind in DISPLAYS else None
 
 
 def themes() -> list[str]:
@@ -163,7 +160,7 @@ class Config:
     @classmethod
     def load(cls) -> Config:
         cfg = cls()
-        cfg.display = _display_from_conf(DISPLAY_CONF) or cfg.display
+        cfg.display = _display_found(DISPLAY_FOUND) or cfg.display
         # 1) archivo de usuario (si existe y hay tomllib)
         if tomllib is not None and USER_CONFIG.is_file():
             try:

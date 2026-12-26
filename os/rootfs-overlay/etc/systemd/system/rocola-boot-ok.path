@@ -1,0 +1,9 @@
+[Unit]
+Description=Rocola — esperar a que la app llegue a la pantalla
+
+[Path]
+PathExists=/run/rocola/ui-ok
+Unit=rocola-boot-ok.service
+
+[Install]
+WantedBy=multi-user.target
