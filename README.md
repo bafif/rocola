@@ -81,17 +81,17 @@ Details in [Build pipeline](docs/02-build-pipeline.en.md).
 2. **Play music.** Plug in a second stick with songs: they are copied by themselves and the screen says when to take it
    out. The arrows and Enter move and pick; F10 opens the menu. The arcade buttons are in
    [Arcade controls](docs/06-arcade-controls.en.md).
-3. **Install it.** Hold F10, or the Menu button, for three seconds to open the settings and choose «Install to disk». Pick the disk (14 GB or
-   more), confirm by holding the button and, when it finishes, take the stick out: from then on the PC starts straight
-   into the jukebox. No keyboard needed.
+3. **Install it.** Hold F10, or the Menu button, for three seconds to open the settings and choose «Install to disk».
+   Pick the disk (14 GB or more), confirm by holding the button and, when it finishes, take the stick out: from then
+   on the PC starts straight into the jukebox. No keyboard needed.
 
 ## Status
 
-- **Beta.** In QEMU/KVM it works end to end: it boots to the jukebox over BIOS and UEFI x64, the installer clones
-  it to an empty disk that then boots on its own, songs from a second stick show up in the library, and
-  reinstalling keeps the music.
-- **On real hardware** the live system boots from a Ventoy stick. Not tried there yet: 15 kHz on a CRT, an arcade
-  encoder, importing from a second stick and reinstalling while keeping the music.
+- **Beta.** In QEMU/KVM it works end to end: it boots over BIOS and UEFI x64, installs from the screen or over the
+  network to a disk that then boots on its own, takes the music from a second stick and, when updating, keeps the
+  music, the theme and the keys.
+- **On real hardware**, the live system of an earlier version booted from a Ventoy stick. Not tried there yet: 15 kHz
+  on a CRT, an arcade encoder and installing. The program has not been tried on Windows yet.
 
 ## More documentation
 

@@ -24,9 +24,9 @@ Bluetooth, y habla español e inglés.
 
 ## Por qué Rocola
 
-- **Cuatro temas, cuatro épocas.** Ámbar (fines de los 40), Cromo (mediados de los 50), Neón (los 60 y 70) y Display (los
-  80) cambian todo lo que se ve; se elige con «Tema», en el menú, y
-  [podés hacer el tuyo](docs/09-branding-theming.md). [Videos](https://bafif.github.io/rocola/#temas).
+- **Cuatro temas, cuatro épocas.** Ámbar (fines de los 40), Cromo (mediados de los 50), Neón (los 60 y 70) y Display
+  (los 80) cambian todo lo que se ve; se elige con «Tema», en el menú, y [podés hacer el
+  tuyo](docs/09-branding-theming.md). [Videos](https://bafif.github.io/rocola/#temas).
 - **Se prueba sin tocar el disco.** El sistema en vivo corre en RAM sobre la imagen de solo lectura del pendrive:
   no se escribe nada en la PC hasta que instalás.
 - **Nunca borra un disco por su cuenta.** El instalador se abre solo desde el menú y solo desde el pendrive; muestra
@@ -37,7 +37,8 @@ Bluetooth, y habla español e inglés.
   vez, y «Configurar botones» los pide de a uno, en la pantalla.
 - **También monitores de tubo.** Monitores VGA y pantallas de arcade o TV de 15 kHz: el tipo de pantalla se elige en
   el menú y, si la imagen no se ve, vuelve sola a la anterior. Los 15 kHz dependen de la placa de video y su driver.
-- **Para la casa o para un local.** Con fichas o sin fichas, y con un menú corto para los invitados aparte del del dueño.
+- **Para la casa o para un local.** Con fichas o sin fichas, y con un menú corto para los invitados aparte del del
+  dueño.
 - **La música queda.** Precargada en la imagen, o copiada desde un segundo pendrive apenas lo enchufás. En la rocola
   instalada vive en una partición `/music` que sobrevive a las reinstalaciones.
 
@@ -79,18 +80,18 @@ El detalle está en [Pipeline de build](docs/02-build-pipeline.md).
 2. **Poné música.** Enchufá un segundo pendrive con canciones: se copian solas y la pantalla avisa cuándo sacarlo.
    Con las flechas y Enter te movés y elegís; F10 abre el menú. Los botones de arcade están en
    [Controles de arcade](docs/06-arcade-controls.md).
-3. **Instalala.** Mantené F10, o el botón Menú, tres segundos para abrir los ajustes y elegí «Instalar en disco». Elegí el disco (14 GB o
-   más), confirmá manteniendo el botón y, al terminar, sacá el pendrive: desde ahí la PC arranca directo en la
-   rocola. No hace falta teclado.
+3. **Instalala.** Mantené F10, o el botón Menú, tres segundos para abrir los ajustes y elegí «Instalar en disco».
+   Elegí el disco (14 GB o más), confirmá manteniendo el botón y, al terminar, sacá el pendrive: desde ahí la PC
+   arranca directo en la rocola. No hace falta teclado.
 
 ## Estado
 
-- **Beta.** En QEMU/KVM anda de punta a punta: arranca hasta la rocola por BIOS y por UEFI x64, el instalador la
-  clona a un disco vacío que después arranca solo, las canciones de un segundo pendrive aparecen en la biblioteca y
-  al reinstalar se conserva la música.
-- **En hardware real** el sistema en vivo arranca desde un pendrive con Ventoy. Todavía no se probaron ahí los
-  15 kHz en un monitor de tubo, un encoder de arcade, el import desde un segundo pendrive ni reinstalar conservando
-  la música.
+- **Beta.** En QEMU/KVM anda de punta a punta: arranca por BIOS y por UEFI x64, se instala desde la pantalla o por la
+  red en un disco que después arranca solo, toma la música de un segundo pendrive y, al actualizar, conserva la
+  música, el tema y las claves.
+- **En hardware real**, el sistema en vivo de una versión anterior arrancó desde un pendrive con Ventoy. Todavía no se
+  probaron ahí los 15 kHz en un monitor de tubo, un encoder de arcade ni la instalación. El programa todavía no se
+  probó en Windows.
 
 ## Más documentación
 

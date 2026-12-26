@@ -11,6 +11,7 @@ end.
 make app-test      # the app with pytest, no display or audio (SDL's dummy driver and a fake MPD)
 make app-lint      # ruff
 make os-test       # the OS scripts that run without root (the music import and the EDID reader)
+make pc-test       # the program for Windows and Linux
 make theme-check   # contrast, accented letters and files of every theme
 ```
 
@@ -52,7 +53,26 @@ and points to the menu to import songs.
 
 ## What is tested
 
-In QEMU/KVM, with the ISO built from the repository:
+In QEMU/KVM, with the ISO of version 0.2.0 built from the repository:
+
+- **Booting from a stick** made with the program, via BIOS, and with the plain ISO, via UEFI x64: the short menu, the
+  logo and the library, with the music of the same stick or the sample music.
+- **Installing from the screen** to an empty disk, with the songs loaded while trying it, and **over the network** with
+  the program's functions. The disk boots on its own, via BIOS and via UEFI x64.
+- **Updating**: the music, the theme and the access keys are kept, and no song is duplicated.
+- **A second stick** with 41 songs: the notices of the copy, `TEMA01.MP3`, the cover, the photos that stay out and an
+  unknown key, which asks for permission on the screen.
+- **Screen type**: switching to 15 kHz shows the test card and, with nothing pressed, goes back to the previous one.
+- **Safe mode**: after two starts cut short before it opened, the third goes in by itself and stays that way.
+- **Sound**: the greeting at the start and a song, measured on QEMU's recording.
+- **When the stick cannot be read**, the plain message instead of the logo.
+
+In QEMU, UEFI places USB 3 where a 32-bit kernel cannot reach: try it with `-device usb-ehci`.
+
+The program for Windows and Linux has its own tests (`make pc-test`): the stick it makes is checked with `fsck.vfat`. It
+has not been tried on Windows yet, nor writing a real stick.
+
+From earlier versions, also in QEMU, and not repeated on this one:
 
 - **Changing the theme** from the menu, live via BIOS and via UEFI; on the installed disk the chosen theme is still
   there after a restart.

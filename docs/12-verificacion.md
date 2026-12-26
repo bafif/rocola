@@ -11,6 +11,7 @@ final.
 make app-test      # la app con pytest, sin pantalla ni audio (driver dummy de SDL y un MPD falso)
 make app-lint      # ruff
 make os-test       # los scripts del SO que corren sin root (import de música, video y discos)
+make pc-test       # el programa para Windows y Linux
 make theme-check   # contraste, letras con tilde y archivos de cada tema
 ```
 
@@ -52,7 +53,26 @@ manda al menú para importar canciones.
 
 ## Qué está probado
 
-En QEMU/KVM, con la ISO armada desde el repo:
+En QEMU/KVM, con la ISO de la versión 0.2.0 armada desde el repo:
+
+- **Arranque desde un pendrive** hecho con el programa, por BIOS, y con el ISO solo, por UEFI x64: menú corto, logo y
+  biblioteca, con la música del mismo pendrive o la de muestra.
+- **Instalar desde la pantalla** en un disco vacío, con las canciones cargadas durante la prueba, y **por la red** con
+  las funciones del programa. El disco arranca solo, por BIOS y por UEFI x64.
+- **Actualizar**: se conservan la música, el tema y las claves de acceso, y no se duplica ninguna canción.
+- **Un segundo pendrive** con 41 canciones: los avisos de la copia, `TEMA01.MP3`, la portada, las fotos que quedan
+  afuera y una clave desconocida, que pide permiso en la pantalla.
+- **Tipo de pantalla**: el cambio a 15 kHz muestra la carta de ajuste y, sin apretar nada, vuelve al anterior.
+- **Modo seguro**: después de dos arranques cortados antes de abrir, el tercero entra solo y queda así.
+- **Sonido**: el saludo de encendido y una canción, medidos en la grabación de QEMU.
+- **Cuando no se puede leer el pendrive**, el mensaje llano en vez del logo.
+
+En QEMU, UEFI pone el USB 3 donde un kernel de 32 bits no llega: ahí se prueba con `-device usb-ehci`.
+
+El programa para Windows y Linux tiene sus propios tests (`make pc-test`): el pendrive que arma se revisa con
+`fsck.vfat`. Todavía no se probó en Windows ni grabando un pendrive de verdad.
+
+De versiones anteriores, también en QEMU, y sin repetir en esta:
 
 - **Cambio de tema** desde el menú, en vivo por BIOS y por UEFI; en el disco instalado el tema elegido sigue
   después de reiniciar.

@@ -50,12 +50,12 @@ CATALOG: dict[str, dict[str, str]] = {
     },
     "library.waiting_detail": {
         "es": "Vuelve solo en unos segundos. Si sigue así un minuto, apagá y prendé la rocola.",
-        "en": "It comes back by itself in a few seconds. If not, turn the jukebox off and on.",
+        "en": "It comes back in seconds. Still here in a minute? Turn the jukebox off and on.",
     },
     "library.starting": {"es": "Preparando la música", "en": "Getting the music ready"},
     "library.starting_detail": {
         "es": "Tarda unos segundos al prender. Si sigue así un minuto, apagá y prendé la rocola.",
-        "en": "It takes a few seconds at the start. If not, turn the jukebox off and on.",
+        "en": "It takes a few seconds. Still here in a minute? Turn the jukebox off and on.",
     },
     "library.play": {"es": "Reproducir todo", "en": "Play it all"},
     "library.mix": {"es": "Mezclar", "en": "Shuffle"},
