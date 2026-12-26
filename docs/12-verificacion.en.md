@@ -104,8 +104,6 @@ From earlier versions, also in QEMU, and not repeated on this one:
   with the queue finished (the chosen one plays), a `[keys]` mapping in `rocola.toml` and
   "Test controls".
 
-The screenshots show the interface from before the Ámbar theme.
-
 ## On real hardware
 
 The live system boots on a real PC from a Ventoy stick. Still to be tried:
