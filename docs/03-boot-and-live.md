@@ -55,22 +55,32 @@ con el motivo y la forma de reintentar, en vez de un bucle que tapa la pantalla.
 
 ## Menú de arranque
 
-| Entrada de GRUB | Qué hace |
-|-----------------|----------|
-| «Rocola» (por defecto) | la rocola en el idioma del sistema (español), con el video genérico del firmware |
-| «Rocola — English» | lo mismo, en inglés (`rocola.lang=en`) |
-| «Rocola — GPU / CRT 15 kHz (KMS)» | carga el driver de la placa de video; hace falta para 15 kHz (ver [05](05-display-crt-15khz.md)) |
-| «Rocola — consola de recuperación · recovery console» | `rocola.noui`: tty1 queda en la consola, sin X |
-| «Rocola — SSH por red · SSH troubleshooting» | la UI más `sshd` (ver [11](11-troubleshooting.md)) |
-| «Rocola — CPU sin PAE · without PAE (kernel 686)» | el kernel sin PAE, para algunos Pentium M, VIA C3 y AMD Geode |
+El pendrive muestra un menú corto durante cinco segundos y sigue solo con la primera entrada:
+
+| Entrada | Qué hace |
+|---------|----------|
+| «Rocola» | la rocola en español; el kernel maneja la placa de video y reconoce qué pantalla hay |
+| «Rocola in English» | lo mismo, en inglés (`rocola.lang=en`) |
+| «Si la pantalla queda negra · If the screen stays black» | modo seguro (`nomodeset`): la imagen que deja el firmware, sin tocar la placa. Anda en casi cualquier PC, sin 15 kHz |
+| «Opciones para técnicos · For technicians» | consola de recuperación (`rocola.noui`) y el kernel sin PAE, para algunos Pentium M, VIA C3 y AMD Geode |
 
 Como el modo live no guarda nada entre arranques, en el pendrive el idioma se elige acá; después se
-cambia en el menú de la app (**«Idioma / Language»**) y, al instalar, queda guardado en
+cambia en Ajustes («Idioma / Language») y, al instalar, queda guardado en
 `/etc/rocola/language.conf`.
 
-En el disco instalado, «Rocola — consola de recuperación · recovery console» hace lo mismo que en el
-pendrive y el kernel sin PAE queda en el submenú «Advanced options». Las «recovery mode» de Debian
+**El disco instalado no muestra menú.** Para verlo hay que apretar Esc apenas prende: ahí están la
+consola de recuperación y, en «Advanced options», el kernel sin PAE. Las «recovery mode» de Debian
 están apagadas: piden la clave de root, y root está bloqueado.
+
+En los dos casos, mientras arranca se ve el logo con «Prendiendo…» (Plymouth, en
+`usr/share/plymouth/themes/rocola`), que queda hasta que la rocola abre.
+
+## Si la imagen no aparece, prueba sola el modo seguro
+
+En el disco, GRUB anota cada arranque (`/etc/grub.d/06_rocola`) y, cuando la rocola lleva ocho
+segundos en pantalla, `rocola-boot-ok` borra la cuenta. Si dos arranques seguidos no llegaron, porque
+la pantalla quedó negra y alguien la apagó y la prendió, el tercero va en modo seguro. Si con eso
+anda, queda así. Para volver a probar el otro: `grub-editenv /boot/grub/grubenv unset rocola_safe`.
 
 ## BIOS y UEFI x64
 
@@ -80,16 +90,21 @@ están apagadas: piden la clave de root, y root está bloqueado.
 
 ## Servicios
 
-Arrancan solos `rocola-hostname` (escribe `/etc/hostname` y `/etc/hosts`), `rocola-display-setup`,
-`rocola-music-import` (deja la música precargada en `/music`), `systemd-networkd` y `bluetooth`.
-`rocola-ssh` y `rocola-selftest` también corren en cada arranque, pero salen enseguida salvo que la
-línea del kernel tenga `rocola.ssh` o `rocola.selftest`. `mpd.service` y `mpd.socket` están
-enmascarados: a MPD lo lanza `rocola-session`. `rocola-installer.service` lo arranca el menú y
-`rocola-usb-music@.service`, udev al enchufar un pendrive.
+Arrancan solos `rocola-hostname` (le pone a la PC un nombre propio, `rocola-7f`, sacado de su placa de
+red), `rocola-display-setup`, `rocola-music-import` (deja a la vista la música que viaja en la imagen),
+`systemd-networkd` y `bluetooth`. `rocola-ssh` prende el acceso por red solo si hay una clave aceptada
+(ver [11](11-troubleshooting.md)). `mpd.service` y `mpd.socket` están enmascarados: a MPD lo lanza
+`rocola-session`.
+
+Otras unidades las arranca la app cuando hacen falta, y polkit le deja arrancar solo esas: el
+instalador y la revisión de discos ([04](04-installer.md)), el cambio de pantalla
+([05](05-display-crt-15khz.md)) y las claves. La app y root se hablan por archivos en `/run/rocola` (lo
+que pide la app) y `/run/rocola-system` (lo que contesta root). `rocola-usb-music@.service` lo arranca
+udev al enchufar un pendrive.
 
 ## Depuración
 
-Para ver por qué no arrancó la UI: `journalctl -b | grep -iE 'startx|xinit|Xorg|rocola-session'` y
+Para ver por qué no arrancó la UI: `journalctl -b -t startx -t rocola-session` y
 `/var/log/Xorg.0.log`. `rocola` está en el grupo `systemd-journal`, así que desde la consola
 `journalctl` muestra los logs de todo el sistema sin root. Más en [11](11-troubleshooting.md).
 

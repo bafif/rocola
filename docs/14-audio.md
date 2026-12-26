@@ -112,5 +112,5 @@ Si no se escucha nada, en este orden:
    unmute 80%` (la sesión ya lo intenta al arrancar, por las dudas).
 4. Si es Bluetooth, ¿hay adaptador? (`bluetoothctl list`). Sin dongle no hay Bluetooth.
 
-Siguiente: [01 · Visión general](01-overview.md) · Volver a la
+Siguiente: [15 · El programa para Windows y Linux](15-programa-pc.md) · Volver a la
 [documentación](../README.es.md#más-documentación).

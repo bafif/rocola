@@ -2,56 +2,57 @@
 
 *English · [Español](08-music-management.md)*
 
-There are two ways to load songs, and you can combine them: **preloaded in the image** and **imported
-from a 2nd USB drive**. The library lives on a **persistent data partition** (`/music`).
+There are three ways to load songs, and you can combine them: **from another USB stick**, **on the jukebox's own
+stick** and **preloaded in the image**. The library lives on a **persistent data partition** (`/music`).
 
 ## Where the music lives
 
 | Context | Path | Persists |
 |---------|------|----------|
-| Live (USB stick) | `/music` is the preloaded folder from the squashfs, mounted on top; anything imported stays in RAM | no (the installer moves it to the disk) |
+| Live (USB stick) | `/music`: the sample music, the music on the same stick (`/music/Pendrive`) and whatever is copied from another one, which stays in RAM | only the one on the same stick; the installer asks whether to take the rest to the disk |
 | Installed | **`/music`** partition (ext4, separate from ROOT) | **yes** |
 
 MPD points its `music_directory` at `/music`. Keeping it apart from ROOT lets you **reinstall/upgrade the OS
 without losing your songs**.
 
-## Option 1 — Preloaded in the image
+## From another USB stick
 
-Before building, put music folders in:
+1. Plug in a stick with your songs, loose or in folders, while the jukebox is running or before turning it on. FAT32,
+   exFAT, NTFS and ext2/3/4 all work.
+2. On whatever screen, it says "Copying music: 300 of 800. Do not pull the stick out".
+3. When it ends it says how many were added, how many were here already, and that it can be pulled out. It also tells
+   if there is no more room, if it found no music or if somebody pulled it out too soon: plug it in again and it goes
+   on.
 
-```
-os/rootfs-overlay/opt/rocola/music/
-```
-
-(that path is ignored by git except for `.gitkeep`, so heavy audio doesn't get versioned). On the USB stick,
-`rocola-music-import` mounts that folder on top of `/music` instead of copying it: the live system runs in RAM,
-and a copy would take up the library twice in memory. When installing, the installer copies it to the disk's `/music`
-partition (along with whatever was imported during the live session) if that partition has no music, so it
-doesn't eat into the system's 12 GiB. MPD scans it at boot. Handy for handing over the USB stick "with music
-already on it".
-
-## Option 2 — Import from a 2nd USB drive
-
-1. Plug in a USB stick with your songs (in the root or in folders, e.g. `Music/Artist/Album/`),
-   either while the jukebox is running or before turning it on. FAT32, exFAT, NTFS and ext2/3/4 all work.
-2. udev detects it (`/etc/udev/rules.d/90-rocola-usb-music.rules`) and starts
-   `rocola-usb-music@<device>.service`, which mounts each partition **read-only** under
-   `/run/rocola-usb/`. There's nothing to confirm: the USB stick is never modified.
-3. `rocola-music-import` copies the audio (mp3, flac, ogg, m4a, wav, opus, aac, case-insensitive:
-   `TEMA01.MP3` gets in too) and the folder artwork (`cover.*`, `folder.*`) to `/music`, without
-   overwriting what's already there, and asks MPD for a rescan. Other images (the photos on a
-   USB stick) and folders with no audio aren't copied.
-4. The UI library reloads on its own when MPD finishes scanning.
-5. The USB stick is left unmounted: you can pull it out once the service finishes
-   (`journalctl -u 'rocola-usb-music@*'` shows the "done").
-
-Anything that's already mounted (the jukebox's own USB stick, or a USB disk the system was installed on)
-is left alone. In live mode `/music` lives in RAM: whatever you import is lost on shutdown; on the installed
-system it stays on the music partition.
+It copies mp3, flac, ogg, m4a, wav, opus and aac, and the cover of each folder. Two different songs with the same name
+are both kept, and one that was already there is not repeated. The stick is mounted read-only: the jukebox never
+writes to it.
 
 ```
-2nd USB ──udev──► rocola-usb-music@sdX1 ──mount ro──► rocola-music-import ──► /music/… ──► MPD ──► UI
+stick ──udev──► rocola-usb-music@sdX1 ──► rocola.importer (as `rocola`) ──► /music ──► MPD ──► screen
 ```
+
+## On the jukebox's own stick
+
+The [program for Windows and Linux](15-programa-pc.en.md) leaves an ordinary partition on the jukebox's stick, with a
+folder called `Música`. It is not copied to memory: the jukebox plays it from there. Songs can be added from any
+computer without writing the stick again.
+
+## Sample music
+
+When there is no other, the jukebox plays a few public domain recordings, so it can be tried as soon as it turns on.
+They go away when the first song of your own comes in, and are not copied to the disk. The list, with where each one
+comes from, is in [`samples/`](../samples/README.en.md).
+
+## Preloaded in the image
+
+To build your own image with music inside, put it in `os/rootfs-overlay/opt/rocola/music/` (git ignores it) and build
+with `make rootfs WITH_MUSIC=1`. Without that option it does not go in, so an image to be published carries no music by
+mistake. On the stick it is played from there, without copying it to memory.
+
+## Deleting
+
+Settings → **Music** shows how much room each artist and album takes, and deletes them by holding Choose.
 
 ## Recommended layout
 

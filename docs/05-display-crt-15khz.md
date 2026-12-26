@@ -1,81 +1,83 @@
-# 05 · Video: VGA y CRT 15 kHz
+# 05 · Video: monitores, TV y tubos de 15 kHz
 
 *[English](05-display-crt-15khz.en.md) · Español*
 
-La rocola anda en **monitores modernos o VGA (31 kHz o más)** y en **CRT de arcade o TV (15 kHz)**
-sin configurar nada después de instalar: el tipo de monitor se elige una vez, en el instalador.
+La rocola reconoce sola qué pantalla tiene enchufada y le da la señal que esa pantalla acepta. Cuando no
+puede estar segura, prueba y pregunta: si nadie contesta, vuelve sola a la señal de antes.
 
 ## El problema
 
-- Los monitores modernos/VGA reportan sus modos por **EDID** → autoconfiguración estándar.
-- Los **CRT de 15 kHz** (arcade, TV por RGB/compuesto/SCART) **no** dan EDID confiable y requieren
-  **modelines de baja frecuencia** (p. ej. 320×240@60, 640×480i@60) que el driver normal no genera.
-- Mandar 31 kHz a un CRT de 15 kHz no muestra imagen (o la daña). Hay que **forzar** 15 kHz.
+- Un monitor de PC dice por el cable qué es y qué acepta (su **EDID**).
+- Un arcade o un TV de tubo no dice nada y trabaja a **15 kHz**, menos de la mitad que un monitor de PC.
+  Esa señal hay que calcularla a propósito.
+- La señal de PC en un tubo de 15 kHz no se ve, y si dura puede dañarlo. Al revés, los 15 kHz en un monitor de PC
+  dan solo un cartel de «fuera de rango».
 
-## Estrategia
+## Qué hace en cada arranque
 
-1. **Una sola elección, al instalar**: el instalador pregunta el tipo de monitor (automático, VGA o
-   15 kHz) y guarda la respuesta en `/etc/rocola/display.conf`. En cada arranque
-   `rocola-display-setup` la aplica y escribe la config de Xorg.
-2. **Automático y VGA**: una config VGA segura; Xorg toma los modos del monitor por **EDID** cuando
-   lo hay. El modo automático no elige 15 kHz aunque no haya EDID: un monitor VGA viejo tampoco lo
-   da, y mandarle 15 kHz lo dejaría en negro. Los 15 kHz se piden a propósito.
-3. **15 kHz**: aplica los modelines fijos de `display/modelines/15khz.conf` y elige la resolución
-   según el estándar de TV (`TV_STANDARD`): 640×480i a 60 Hz para NTSC, 768×576i a 50 Hz para PAL.
-   `PREFERRED_RES` la cambia. Necesita KMS: se arranca con la entrada de GRUB «Rocola — GPU / CRT
-   15 kHz (KMS)».
-4. **Sin vuelta automática**: el sistema no puede saber si el monitor muestra imagen. Si un CRT
-   queda en negro, se enchufa un monitor VGA y se cambia `MODE` en `/etc/rocola/display.conf` (o se
-   reinstala eligiendo VGA).
+`rocola-display-setup` mira qué hay conectado:
 
-```
-arranque → rocola-display-setup
-              ├─ lee /etc/rocola/display.conf  (modo elegido al instalar)
-              ├─ auto / vga → config VGA segura; Xorg usa los modos del EDID
-              └─ crt15      → modelines 15 kHz fijos (NTSC o PAL según TV_STANDARD)
-```
+| Lo que encuentra | Qué hace |
+|------------------|----------|
+| Un monitor que se presenta | usa sus modos; en uno de muchas líneas, uno más liviano (1280×720 o parecido), para que una PC vieja no dibuje de más |
+| Un monitor de tubo de PC | 800×600 o 640×480, con la variante del tema para tubos |
+| Una salida de TV de la placa (compuesto, S-Video) | la señal de TV, con la variante del tema para TV |
+| Algo en la salida VGA que no dice qué es | casi siempre un TV o un arcade: prueba 15 kHz y muestra la **carta de ajuste** |
+| Nada que pueda leer | la señal de un monitor de PC |
+
+La **carta de ajuste** tiene un marco en los bordes, un círculo que se tiene que ver redondo y una escala de grises.
+«¿Se ve bien? Apretá cualquier botón»: con un botón, esa señal queda elegida. Si en quince segundos nadie aprieta, vuelve la de
+un monitor de PC.
+
+## Elegirlo a mano
+
+Ajustes → **Tipo de pantalla**: Automática, Monitor de PC, Arcade o TV de tubo a 60 Hz (NTSC), a 50 Hz (PAL) y TV con
+un conversor de VGA. La elegida queda a prueba con la misma carta de ajuste, así que un error no deja a nadie sin imagen; si se
+corta la luz en el medio, también vuelve la anterior.
+
+La elección se guarda en `/etc/rocola/display.conf`:
+
+| Línea | Valores |
+|-------|---------|
+| `MODE` | `auto`, `vga`, `crt15`, `tv` |
+| `TV_STANDARD` | `ntsc` (640×480 entrelazado a 60 Hz) o `pal` (768×576 entrelazado a 50 Hz) |
+| `PREFERRED_RES` | otra resolución de 15 kHz: `320x240_60`, `640x480i_60`, `384x288_50`, `768x576i_50` |
+
+## De dónde sale la señal de 15 kHz
+
+La calcula [switchres](https://github.com/antonioginer/switchres) para la resolución y la frecuencia pedidas. Si no
+puede, se usan los modelines fijos de `display/modelines/15khz.conf`. Si la imagen queda corrida, se ajusta ahí: cada
+tubo varía un poco.
 
 ## Driver de video
 
-- La entrada por defecto del menú de arranque, «Rocola», arranca con `nomodeset`: Xorg usa `fbdev`
-  sobre el framebuffer del firmware, que anda sin el driver de la placa. La resolución es la que deja
-  GRUB (por ejemplo 800×600, con 32 o 16 bits de color).
-- Si por BIOS no hay framebuffer o es de 24 bits, que Xorg no puede usar con `fbdev`, la rocola usa
-  `vesa`, que le pide el modo a la BIOS de la placa. Por UEFI ese driver no anda y no se usa.
-- «Rocola — GPU / CRT 15 kHz (KMS)» carga el driver de la placa y Xorg usa `modesetting`: toma la
-  resolución del monitor, y es la que hace falta para 15 kHz.
-- Con esa entrada, `rocola-display-setup` espera a que se termine de cargar el driver de la placa
-  antes de elegir el de Xorg (hasta 10 segundos; en una máquina lenta puede tardar). Si después de eso
-  no aparece `/dev/dri/card0`, el kernel no maneja esa placa y usa `fbdev`. Con `nomodeset` no espera.
-- El disco instalado arranca con el mismo video que el pendrive en el momento de instalar; con 15 kHz,
-  siempre con KMS.
-- En algunas APU de AMD (Picasso, Raven2) el driver `amdgpu` no anda con el kernel i386: ahí va la
-  entrada por defecto.
+- Lo normal es que el kernel maneje la placa (KMS) y Xorg use `modesetting`. Hace falta para reconocer la pantalla y
+  para dar 15 kHz.
+- El driver `amdgpu` queda afuera (`modprobe.blacklist=amdgpu`) porque en i386 cuelga varias placas. Esas PC, y las que
+  el kernel no conoce, usan `fbdev` sobre la imagen que deja el firmware (por ejemplo, 800×600).
+- Si por BIOS no hay esa imagen o es de 24 bits, que Xorg no acepta, se usa `vesa`. Por UEFI ese driver no anda.
+- El **modo seguro** (`nomodeset`) no toca la placa. En el pendrive es una entrada del menú; en el disco entra solo
+  después de dos arranques sin imagen ([03](03-boot-and-live.md)). Sin KMS no se puede reconocer la pantalla
+  ni dar 15 kHz, y «Tipo de pantalla» lo avisa.
 
 ## Componentes
 
-- **modelines** (`display/modelines/15khz.conf`): 320×240 y 640×480i (NTSC, 60 Hz), 384×288 y
-  768×576i (PAL, 50 Hz). Para VGA no hace falta archivo: Xorg los saca del EDID.
-- **Xorg**: config mínima que admite modelines custom; la app SDL2 renderiza al modo activo.
-- **EDID** (`display/rocola-edid`): con KMS, el kernel deja el EDID de cada conector en
-  `/sys/class/drm/*/edid`. `rocola-display-setup` lo lee y anota en el log qué monitor encontró y en
-  qué salida. Con la entrada por defecto (`nomodeset`) no hay conectores y no hay EDID que leer.
-- `switchres`, que calcula modelines a medida de cada CRT, no está en Debian y no viene en la imagen.
+- `display/rocola-display-setup`: decide y escribe la config de Xorg. Deja en `/run/rocola-system/display.json` qué
+  pantalla encontró, que es de donde la app saca la variante del tema.
+- `display/rocola-edid`: lee el EDID de cada conector (`--kind` dice si es plana, de tubo o de 15 kHz).
+- `rocola-display-apply`: lo que corre cuando se cambia desde la pantalla (`try`, `confirm`, `revert`).
 
 ## El límite del hardware
 
-Los 15 kHz no andan en cualquier máquina: hace falta una placa de video y un driver que acepten
-modelines de baja frecuencia por la salida correcta (normalmente la VGA analógica). Las placas y
-drivers que mejor se portan con esto son los que documenta la comunidad de arcade (GroovyArcade,
-CRT_EmuDriver). En hardware que no los acepta, la rocola funciona igual con un monitor VGA o moderno
-(`MODE=vga`).
+Los 15 kHz no andan en cualquier máquina: hacen falta una placa y un driver que acepten esa señal por la salida
+correcta, normalmente la VGA. Las que mejor se portan son las que documenta la comunidad de arcade (GroovyArcade,
+CRT_EmuDriver). En las demás, la rocola anda igual con un monitor de PC.
 
-O sea, con VGA o un monitor moderno anda siempre; con 15 kHz, donde el hardware lo permita.
+Los 15 kHz todavía no se probaron en un tubo real (ver [12](12-verificacion.md)).
 
 ## La app y la baja resolución
 
-La UI SDL2 dibuja directamente a 320×240 o 640×480, así que en un CRT se ve bien, sin escalados
-feos. El branding y la disposición de las pantallas tienen en cuenta el «title-safe area» de los
-CRT.
+La interfaz dibuja directamente a 320×240 o 640×480, sin escalados, y todo queda dentro del margen que un tubo no
+recorta.
 
 Siguiente: [06 · Controles de arcade](06-arcade-controls.md).

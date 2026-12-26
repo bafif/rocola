@@ -44,6 +44,11 @@ pygame function has to be tested on the ISO.
 | `config.py` | settings (defaults + `/etc/rocola/rocola.toml` + environment variables) |
 | `audio.py` | PipeWire outputs via `pactl`: list, pick and remember the output |
 | `bt.py` | pair Bluetooth speakers via `bluetoothctl` |
+| `panels.py` | the menus: queue, search, settings, use, music, buttons |
+| `setup.py` | install to disk, type of screen with its test card, access keys |
+| `system.py` | what the app asks root and what root answers, through files in `/run` |
+| `importer.py` | the copy of the music on a stick |
+| `jukebox.py`, `settings.py` | coins, queue and saved settings |
 | `sysinfo.py` | data for the information screen (drivers, resolution, IP) |
 | `i18n.py` | the on-screen texts in Spanish and English, and which language to show |
 
@@ -82,13 +87,22 @@ pygame function has to be tested on the ISO.
   music, it enters the attraction mode, with the lamps running and the marquee inviting to pick a
   song. Either way, the first button goes back to the screen from before and does nothing else.
   “Test controls” and Bluetooth pairing are never left by themselves.
-- **Menu** (button 3 or F10): audio output, system information, test controls, update the library,
-  language and, when running from the USB stick, install to disk. The menu and the screens below
-  are the **operator panel**: the same theme in its sober version (plain background, the text font,
-  no artwork and no effects) and everything inside the display's margin.
+- **Menu** (button 3 or F10): what is for everybody. See the queue, search, the volume and whatever the board has no
+  button for; from the USB stick, Settings too. The menus are
+  the theme in its sober version: plain background, the text font, no artwork and no effects.
+- **The queue**: what plays and what waits, with how long each one has to go. Choosing a song adds it and says after
+  how many it plays; one that already waits does not go in twice.
+- **Search**: with the stick on an on-screen keyboard, or with a real one.
+- **Settings** (hold Menu for three seconds, or the owner's key switch): audio output, music, theme,
+  language, use, buttons, type of screen, information, install to disk and turn off. It can have a code.
+- **Use**: Home, free; or Venue, with coins: how many songs each coin gives, what guests can do, the limit of the
+  queue, what plays when it ends, the name on the marquee and the sound when it turns on.
+- **Music**: how much room it takes, and deleting artists or albums by holding Choose.
+- **Install to disk**, **Type of screen** and **Network access**: see [04](04-installer.en.md),
+  [05](05-display-crt-15khz.en.md) and [11](11-troubleshooting.en.md).
 - **Audio output**: choose among the PipeWire outputs (analog, HDMI, USB, Bluetooth) and pair a
   Bluetooth speaker.
-- **Information**: audio and video drivers, resolution, display mode, machine, IP and kernel.
+- **Information**: network access and its keys, audio and video drivers, resolution, display mode, machine, IP and kernel.
 - **Test controls**: shows what each key or button sends (the name or index that goes in
   `[keys]`/`[buttons]`, see [06](06-arcade-controls.en.md)) and which action it maps to. Exit by
   pressing Back twice in a row or after 15 s without touching anything.
@@ -97,7 +111,7 @@ pygame function has to be tested on the ISO.
 
 The jukebox speaks Spanish or English. At startup it uses the language saved in
 `/etc/rocola/language.conf`; if there is none, the one from the GRUB entry (`rocola.lang=en` in
-"Rocola — English"), and failing that, the system's: Spanish if the locale (`LANGUAGE`, `LC_ALL`,
+"Rocola in English"), and failing that, the system's: Spanish if the locale (`LANGUAGE`, `LC_ALL`,
 `LC_MESSAGES`, `LANG`) prefers Spanish, English otherwise. The **"Language / Idioma"** menu option
 switches between the two on the spot and saves the choice in that file (on the USB stick it lasts
 until the next reboot, like everything in the live system; on the installed disk it stays). The
@@ -129,7 +143,7 @@ start because of the configuration.
 | `mpd_host` | `ROCOLA_MPD_HOST` | `127.0.0.1` |
 | `mpd_port` | `ROCOLA_MPD_PORT` | `6600` |
 | `theme` (the one chosen in the menu wins) | `ROCOLA_THEME` | `ambar` |
-| `display` (`lcd`, `crt`, `crt15`, `tv`; see [09](09-branding-theming.en.md)) | `ROCOLA_DISPLAY` | `crt15` if `display.conf` says `MODE=crt15`; otherwise `lcd` |
+| `display` (`lcd`, `crt`, `crt15`, `tv`; see [09](09-branding-theming.en.md)) | `ROCOLA_DISPLAY` | the one the system recognizes ([05](05-display-crt-15khz.en.md)); otherwise `lcd` |
 | `effects` (`completo`, `suave`, `apagado`) | `ROCOLA_EFFECTS` | `completo` |
 | `resolution` (`"640x480"` or `[640, 480]`) | `ROCOLA_RES` | native resolution |
 | `windowed` | `ROCOLA_WINDOWED=1` | `false` |

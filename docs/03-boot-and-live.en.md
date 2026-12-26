@@ -55,22 +55,31 @@ showing the reason and how to retry, instead of a loop that takes over the scree
 
 ## Boot menu
 
-| GRUB entry | What it does |
-|------------|--------------|
-| "Rocola" (default) | the jukebox in the system's language (Spanish), with the firmware's generic video |
-| "Rocola — English" | the same, in English (`rocola.lang=en`) |
-| "Rocola — GPU / CRT 15 kHz (KMS)" | loads the video card's driver; needed for 15 kHz (see [05](05-display-crt-15khz.en.md)) |
-| "Rocola — consola de recuperación · recovery console" | `rocola.noui`: tty1 stays at the console, no X |
-| "Rocola — SSH por red · SSH troubleshooting" | the UI plus `sshd` (see [11](11-troubleshooting.en.md)) |
-| "Rocola — CPU sin PAE · without PAE (kernel 686)" | the non-PAE kernel, for some Pentium M, VIA C3 and AMD Geode |
+The USB stick shows a short menu for five seconds and goes on with the first entry:
 
-Since the live system keeps nothing between boots, this is where you pick the language on the stick;
-later you can switch it from the app's menu (**"Language / Idioma"**), and installing saves it in
-`/etc/rocola/language.conf`.
+| Entry | What it does |
+|-------|--------------|
+| "Rocola" | the jukebox in Spanish; the kernel drives the video card and recognizes which screen is there |
+| "Rocola in English" | the same, in English (`rocola.lang=en`) |
+| "Si la pantalla queda negra · If the screen stays black" | safe mode (`nomodeset`): the picture the firmware leaves, without touching the card. Works on almost any PC, with no 15 kHz |
+| "Opciones para técnicos · For technicians" | recovery console (`rocola.noui`) and the non-PAE kernel, for some Pentium M, VIA C3 and AMD Geode |
 
-On the installed disk, "Rocola — consola de recuperación · recovery console" does the same as on the
-stick, and the non-PAE kernel lives in GRUB's "Advanced options" submenu. Debian's "recovery mode"
-entries are turned off: they ask for the root password, and root is locked.
+The live system keeps nothing between boots, so on the stick the language is chosen here; later it is changed in
+Settings ("Language / Idioma") and, once installed, it is saved in `/etc/rocola/language.conf`.
+
+**The installed disk shows no menu.** To see it, press Esc as soon as it turns on: the recovery console is there
+and, under "Advanced options", the non-PAE kernel. Debian's "recovery mode" entries are off: they ask for the root
+password, and root is locked.
+
+In both cases, the logo with "Starting…" shows while it boots (Plymouth, in
+`usr/share/plymouth/themes/rocola`) and stays until the jukebox opens.
+
+## If there is no picture, it tries safe mode by itself
+
+On the disk, GRUB counts each boot (`/etc/grub.d/06_rocola`) and, when the jukebox has been on screen for eight
+seconds, `rocola-boot-ok` clears the count. If two boots in a row did not get there, because the screen stayed black
+and somebody turned it off and on, the third one goes in safe mode. If that works, it stays that way. To try the
+other one again: `grub-editenv /boot/grub/grubenv unset rocola_safe`.
 
 ## BIOS and UEFI x64
 
@@ -80,16 +89,19 @@ entries are turned off: they ask for the root password, and root is locked.
 
 ## Services
 
-`rocola-hostname` (writes `/etc/hostname` and `/etc/hosts`), `rocola-display-setup`,
-`rocola-music-import` (puts the preloaded music in `/music`), `systemd-networkd` and `bluetooth` start
-on their own. `rocola-ssh` and `rocola-selftest` also run on every boot, but exit right away unless the
-kernel command line has `rocola.ssh` or `rocola.selftest`. `mpd.service` and `mpd.socket` are masked:
-MPD is launched by `rocola-session`. `rocola-installer.service` is started by the menu, and
-`rocola-usb-music@.service` by udev when a USB stick is plugged in.
+These start on their own: `rocola-hostname` (gives the PC a name of its own, `rocola-7f`, taken from its network
+card), `rocola-display-setup`, `rocola-music-import` (brings into view the music that travels in the image),
+`systemd-networkd` and `bluetooth`. `rocola-ssh` turns network access on only if there is an accepted key (see
+[11](11-troubleshooting.en.md)). `mpd.service` and `mpd.socket` are masked: `rocola-session` launches MPD.
+
+Other units are started by the app when needed, and polkit lets it start only those: the installer and the look at
+the disks ([04](04-installer.en.md)), the change of screen ([05](05-display-crt-15khz.en.md)) and the keys. The app
+and root talk through files in `/run/rocola` (what the app asks) and `/run/rocola-system` (what root answers).
+`rocola-usb-music@.service` is started by udev when a stick is plugged in.
 
 ## Debugging
 
-To see why the UI didn't start: `journalctl -b | grep -iE 'startx|xinit|Xorg|rocola-session'` and
+To see why the UI didn't start: `journalctl -b -t startx -t rocola-session` and
 `/var/log/Xorg.0.log`. `rocola` is in the `systemd-journal` group, so from the console `journalctl`
 shows logs for the whole system without root. More in [11](11-troubleshooting.en.md).
 

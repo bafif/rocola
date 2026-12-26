@@ -1,62 +1,60 @@
-# 04 · Guided installer
+# 04 · Installing to the disk
 
 *English · [Español](04-installer.md)*
 
-Clones the OS from the USB stick to the internal disk. **Manually triggered** (not automatic) and with explicit
-confirmation: the system **never** formats a disk on its own.
+Copies the jukebox from the stick to the PC's disk, which starts it on its own from then on. It **never**
+formats a disk nobody chose: it is chosen on screen and confirmed by holding a button for five seconds.
 
-## How it's triggered
+## From the jukebox
 
-From the live jukebox: menu (**F10** or arcade button 3) → **Install to disk** (the option only shows up when the
-jukebox is running from the USB stick). The app isn't root: it asks systemd to start `rocola-installer.service`, and
-a polkit rule lets the `rocola` user start that unit and no other. The unit switches to the tty8 console, runs
-`rocola-install` (source in `installer/`, linked in `/usr/local/bin/`) as root and goes back to the UI when it's
-done. From a console it's the same thing: `systemctl start rocola-installer`.
+The stick and one button are enough; no keyboard is needed.
 
-The first thing it asks is the language (Spanish or English). The jukebox's current language is
-preselected (the one from the "Language / Idioma" menu, the "Rocola — English" GRUB entry, or the
-locale), and whichever you pick becomes the language of the installed jukebox.
+1. Settings (hold Menu for three seconds) → **Install to disk**. The option is there only when the jukebox runs from the USB
+   stick.
+2. **The disk.** The list gives the brand, the size and what is inside ("Windows, Photos · 212 GB used"). The
+   USB stick is not listed, and disks under 14 GB are shown as "too small".
+3. **If there is a jukebox on that disk already**, it offers two things: "Update this jukebox", which replaces the
+   program and keeps everything, or "Install from scratch".
+4. **If music was loaded while trying it**, it asks whether to take it to the disk. The sample music is never
+   copied.
+5. **Confirming.** With the disk and its contents in sight, Choose has to be held for five seconds; three if it is
+   empty or it is an update, where nothing is lost. Letting go before does nothing.
+6. The screen shows how far it is and how long is left. When it ends, take the USB stick out and press Choose to
+   restart.
 
-It's a `whiptail` TUI driven by **keyboard**: the confirmation is typed, and an arcade encoder in joystick mode
-doesn't send keys to a text console. Installing is a one-time thing; plugging in a keyboard for it is enough.
+The language and the type of screen are the ones the jukebox has at that moment; both can be changed later from the
+menu.
 
-## Flow
+## From another computer
 
-```
-1. Language              → Spanish | English; the jukebox's own comes preselected, and the
-                           choice is saved on the installed disk (/etc/rocola/language.conf)
-2. Disk detection        → lists model + size of each /dev/sdX, /dev/nvmeX, etc.
-                           (the ones under 14 GB are flagged as "too small")
-3. Selection             → pick the target disk (14 GB minimum)
-4. Confirmation          → shows what's going to be erased and asks you to type "ERASE"
-                           ("BORRAR" if you picked Spanish)
-5. Target partitioning (GPT):
-     ┌─────────┬──────────┬──────────────┬───────────────────────────┐
-     │ BIOSBOOT│ ESP 256M │ ROOT 12G     │ DATA /music (rest)        │
-     │ 2M ef02 │ FAT32    │ ext4         │ ext4 (persistent)         │
-     └─────────┴──────────┴──────────────┴───────────────────────────┘
-6. Cloning               → rsync of the live system (/) → ROOT (excludes /proc,/sys,/dev,/music…)
-                           The preloaded music (and whatever was imported in the live session) goes
-                           to the /music partition, if it has no music; it doesn't take up ROOT.
-7. Monitor type          → automatic | VGA | 15 kHz → saved in /etc/rocola/display.conf (doc 05)
-8. Bootloader            → GRUB BIOS (i386-pc, embedded in BIOSBOOT) + GRUB-EFI amd64
-                           (BOOTX64.EFI on the ESP, --removable); /etc/fstab by UUID.
-                           If the USB stick booted with the default entry (nomodeset)
-                           and the monitor isn't 15 kHz, the disk boots the same way: same
-                           generic video (/etc/default/grub.d/rocola-video.cfg).
-                           With the non-PAE kernel, the disk keeps only that kernel.
-9. Reboot                → the PC boots the jukebox from the disk, on its own
-```
+The [program for Windows and Linux](15-programa-pc.en.md) does the same over the network on a PC that already
+started from the USB stick, if that stick carries the computer's key. The jukebox says so on its screen: "Another
+computer is installing me. DO NOT TURN IT OFF".
 
-## Safety (anti-wipe)
+Preparing several identical jukeboxes at once is not done: they are installed one by one.
 
-- **Manual** disk selection; never "the first one it finds".
-- Clear summary of the destructive operation before touching anything.
-- Typed confirmation (writing a word), not just "Enter".
-- The installation **USB stick itself** isn't among the targets, whether written with `dd` or with Ventoy
-  (`rocola-live-disks` finds out which disk the live system came from).
-- Runs only from the USB stick: on an installed jukebox the option doesn't show up and the installer refuses to run,
-  because the system's own disk would show up as a target.
+## From a console
+
+`systemctl start rocola-installer-console` opens the same installer in text mode (`whiptail`), with a keyboard, on
+tty8. There the confirmation is typed: ERASE.
+
+## How it works
+
+The app runs as the `rocola` user, with no permission over the disks. It leaves the answers in a file and asks
+systemd to start a unit; polkit lets it start only these:
+
+| Unit | What it does |
+|------|--------------|
+| `rocola-disk-probe.service` | looks at each disk by mounting it read-only and writes what is there to `/run/rocola-system/disks.json` |
+| `rocola-installer.service` | reads `/run/rocola/install.conf`, checks each answer and runs `rocola-install --answers` |
+
+The installer checks again that the disk is the one that was chosen (by its serial number or, without one, by its
+size and model): if somebody moved a cable in between, it does not write. The progress goes to
+`/run/rocola-system/install.json`, which is what the screen and the program show.
+
+Then it partitions, clones the live system with `rsync`, installs GRUB for BIOS and for UEFI x64 and writes
+`/etc/fstab` by UUID. If the USB stick started in safe mode, so does the disk ([03](03-boot-and-live.en.md)); with
+the non-PAE kernel, only that kernel stays.
 
 ## Partition layout and why
 
@@ -77,10 +75,12 @@ on its own (`fsck.repair=yes`), and `/music` and the ESP are `nofail` in `/etc/f
 The full install (partitioning, cloning, GRUB) is tested in QEMU, and the resulting disk boots to the UI via BIOS
 and via UEFI (see [12 · Verification](12-verificacion.en.md)).
 
-## Reinstalling / updating
+## Updating
 
-Running the installer again on the same disk rewrites ROOT but can **preserve** the `/music` partition (an option in
-the TUI). See [08 · Music](08-music-management.en.md).
+It is the same installation on a disk that already has a jukebox. It rewrites the system and keeps the `/music`
+partition and the settings: buttons, speakers (paired Bluetooth ones too), type of screen, language, theme, name,
+access keys and the use with coins. If it is cut half way, the music is still there and the installer finds it the
+next time ("there is a half updated jukebox").
 
 ## Unattended mode (test / CI)
 

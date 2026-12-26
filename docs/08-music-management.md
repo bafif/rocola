@@ -2,56 +2,57 @@
 
 *[English](08-music-management.en.md) · Español*
 
-Dos vías para cargar canciones, combinables: **precargada en la imagen** y **import desde un 2º USB**.
+Tres vías para cargar canciones, combinables: **desde otro pendrive**, **en el mismo pendrive de la rocola** y
+**precargada en la imagen**.
 La biblioteca vive en una **partición de datos persistente** (`/music`).
 
 ## Dónde vive la música
 
 | Contexto | Ruta | Persiste |
 |----------|------|----------|
-| Live (pendrive) | `/music` es la carpeta precargada del squashfs, montada encima; lo importado queda en RAM | no (el instalador lo lleva al disco) |
+| Live (pendrive) | `/music`: la música de muestra, la del mismo pendrive (`/music/Pendrive`) y lo que se copie de otro, que queda en RAM | solo la del mismo pendrive; el instalador pregunta si lleva el resto al disco |
 | Instalado | partición **`/music`** (ext4, separada de ROOT) | **sí** |
 
 MPD apunta su `music_directory` a `/music`. Separarla de ROOT permite **reinstalar/actualizar el SO
 sin perder las canciones**.
 
-## Vía 1 — Precargada en la imagen
+## Desde otro pendrive
 
-Antes de construir, poné carpetas de música en:
+1. Enchufá un pendrive con tus canciones, sueltas o en carpetas, con la rocola andando o antes de
+   prenderla. Sirven FAT32, exFAT, NTFS y ext2/3/4.
+2. En cualquier pantalla aparece «Copiando música: 300 de 800. No saques el pendrive».
+3. Al terminar dice cuántas sumó, cuántas ya estaban y que se puede sacar. También avisa si se acabó
+   el lugar, si no encontró música o si alguien lo sacó antes: al enchufarlo de nuevo, sigue.
 
-```
-os/rootfs-overlay/opt/rocola/music/
-```
-
-(esa ruta se ignora en git salvo `.gitkeep`, para no versionar audio pesado). En el pendrive,
-`rocola-music-import` monta esa carpeta encima de `/music` en vez de copiarla: el sistema en vivo
-corre en RAM y una copia ocuparía la biblioteca dos veces en memoria. Al instalar, el instalador la
-copia a la partición `/music` del disco (con lo que se haya importado en la sesión en vivo) si esa
-partición no tiene música, así no ocupa los 12 GiB del sistema. MPD la escanea al arrancar. Útil
-para entregar el pendrive "con música puesta".
-
-## Vía 2 — Import desde un 2º USB
-
-1. Enchufá un pendrive con tus canciones (en la raíz o en carpetas, p. ej. `Música/Artista/Álbum/`),
-   con la rocola andando o antes de prenderla. Sirven FAT32, exFAT, NTFS y ext2/3/4.
-2. udev lo detecta (`/etc/udev/rules.d/90-rocola-usb-music.rules`) y arranca
-   `rocola-usb-music@<dispositivo>.service`, que monta cada partición **solo lectura** en
-   `/run/rocola-usb/`. No hay nada que confirmar: el pendrive nunca se modifica.
-3. `rocola-music-import` copia el audio (mp3, flac, ogg, m4a, wav, opus, aac, sin importar
-   mayúsculas: `TEMA01.MP3` también entra) y las carátulas de carpeta (`cover.*`, `folder.*`) a
-   `/music`, sin pisar lo que ya está, y pide un re-escaneo a MPD. Otras imágenes (las fotos de
-   un pendrive) y las carpetas sin audio no se copian.
-4. La biblioteca de la UI se recarga sola cuando MPD termina de escanear.
-5. El pendrive queda desmontado: se puede sacar cuando termina el servicio
-   (`journalctl -u 'rocola-usb-music@*'` muestra el «done»).
-
-Lo que ya está montado (el propio pendrive de la rocola, o un disco USB donde se instaló el sistema)
-no se toca. En el modo en vivo `/music` vive en RAM: lo importado se pierde al apagar; en el sistema
-instalado queda en la partición de música.
+Se copian mp3, flac, ogg, m4a, wav, opus y aac, y las tapas de cada carpeta. Dos canciones distintas con
+el mismo nombre quedan las dos, y una que ya estaba no se repite. El pendrive se monta de solo lectura: la rocola nunca
+le escribe.
 
 ```
-2º USB ──udev──► rocola-usb-music@sdX1 ──mount ro──► rocola-music-import ──► /music/… ──► MPD ──► UI
+pendrive ──udev──► rocola-usb-music@sdX1 ──► rocola.importer (como `rocola`) ──► /music ──► MPD ──► pantalla
 ```
+
+## En el mismo pendrive de la rocola
+
+El [programa para Windows y Linux](15-programa-pc.md) deja en el pendrive de la rocola una partición
+común con la carpeta `Música`. No se copia a la memoria: la rocola la usa desde ahí. Se le pueden
+sumar canciones desde cualquier computadora sin volver a grabar nada.
+
+## Música de muestra
+
+Cuando no hay otra, la rocola toca unas pocas grabaciones de dominio público, para que se pueda probar
+apenas prende. Desaparecen al entrar la primera canción propia y no se copian al disco. La lista, con el
+origen de cada una, está en [`samples/`](../samples/README.md).
+
+## Precargada en la imagen
+
+Para armar tu propia imagen con música adentro, ponela en `os/rootfs-overlay/opt/rocola/music/` (git la
+ignora) y construí con `make rootfs WITH_MUSIC=1`. Sin esa opción no entra, así una imagen para publicar no
+lleva música por error. En el pendrive se usa desde ahí, sin copiarla a la memoria.
+
+## Borrar
+
+Ajustes → **Música** muestra cuánto ocupa cada artista y cada álbum, y los borra manteniendo Elegir.
 
 ## Organización recomendada
 

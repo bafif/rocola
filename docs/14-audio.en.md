@@ -109,5 +109,5 @@ If you hear nothing, in this order:
    unmute 80%` (the session already tries this at startup, just in case).
 4. If it's Bluetooth, is there an adapter? (`bluetoothctl list`). No dongle, no Bluetooth.
 
-Next: [01 · Overview](01-overview.en.md) · Back to the
+Next: [15 · The program for Windows and Linux](15-programa-pc.en.md) · Back to the
 [documentation](../README.md#more-documentation).

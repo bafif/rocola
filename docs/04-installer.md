@@ -1,64 +1,60 @@
-# 04 · Instalador guiado
+# 04 · Instalar en el disco
 
 *[English](04-installer.en.md) · Español*
 
-Clona el SO del pendrive al disco interno. **Disparo manual** (no automático) y con confirmación
-explícita: el sistema **nunca** formatea un disco solo.
+Copia la rocola del pendrive al disco de la PC, que desde entonces arranca sola. **Nunca** formatea un
+disco que nadie eligió: se elige en la pantalla y se confirma manteniendo un botón cinco segundos.
 
-## Cómo se dispara
+## Desde la rocola
 
-Desde la rocola en vivo: menú (**F10** o el botón 3 de arcade) → **Instalar en disco** (la opción
-solo aparece cuando la rocola corre desde el pendrive). La app no es root: le pide a systemd que
-arranque `rocola-installer.service`, y una regla de polkit le deja al usuario `rocola` arrancar esa
-unidad y ninguna otra. La unidad pasa a la consola tty8, corre `rocola-install` (fuente en
-`installer/`, enlazado en `/usr/local/bin/`) como root y al terminar vuelve a la UI. Desde una
-consola es lo mismo: `systemctl start rocola-installer`.
+Se maneja con la palanca y un botón; no hace falta teclado.
 
-Lo primero que pregunta es el idioma (español o inglés). Arranca marcado el de la rocola (el
-del menú «Idioma / Language», la entrada «Rocola — English» de GRUB o el locale) y el que elijas
-queda como idioma de la rocola instalada.
+1. Ajustes (mantener Menú tres segundos) → **Instalar en disco**. La opción aparece solo cuando la rocola
+   corre desde el pendrive.
+2. **El disco.** La lista dice la marca, el tamaño y qué tiene adentro («Windows, Fotos · 212 GB
+   ocupados»). El pendrive no aparece, y los discos de menos de 14 GB salen como «muy chico».
+3. **Si en ese disco ya hay una rocola**, ofrece dos cosas: «Actualizar esta rocola», que cambia el
+   programa y conserva todo, o «Instalar de cero».
+4. **Si se cargó música mientras se probaba**, pregunta si la lleva al disco. La música de muestra no
+   se copia nunca.
+5. **Confirmar.** Con el disco y su contenido a la vista, hay que mantener Elegir cinco segundos; tres
+   si está vacío o si es una actualización, donde no se pierde nada. Soltar antes no hace nada.
+6. La pantalla muestra el avance y cuánto falta. Al terminar, se saca el pendrive y se aprieta Elegir
+   para reiniciar.
 
-Es una TUI con `whiptail` que se maneja con **teclado**: la confirmación se tipea, y un encoder de
-arcade en modo joystick no manda teclas a una consola de texto. Instalar se hace una vez; alcanza
-con enchufar un teclado para eso.
+El idioma y el tipo de pantalla son los que la rocola tiene en ese momento; los dos se cambian después
+desde el menú.
 
-## Flujo
+## Desde otra computadora
 
-```
-1. Idioma                → español | inglés; viene marcado el de la rocola, y el elegido se
-                           guarda en el disco instalado (/etc/rocola/language.conf)
-2. Detección de discos   → lista modelo + tamaño de cada /dev/sdX, /dev/nvmeX, etc.
-                           (los de menos de 14 GB salen marcados como «muy chico»)
-3. Selección             → se elige el disco de destino (mínimo 14 GB)
-4. Confirmación          → muestra qué se va a borrar y pide escribir "BORRAR"
-                           ("ERASE" si se eligió inglés)
-5. Particionado destino (GPT):
-     ┌─────────┬──────────┬──────────────┬───────────────────────────┐
-     │ BIOSBOOT│ ESP 256M │ ROOT 12G     │ DATOS /music (resto)      │
-     │ 2M ef02 │ FAT32    │ ext4         │ ext4 (persistente)        │
-     └─────────┴──────────┴──────────────┴───────────────────────────┘
-6. Clonado               → rsync del sistema vivo (/) → ROOT (excluye /proc,/sys,/dev,/music…)
-                           La música precargada (y la importada en la sesión en vivo) va a
-                           la partición /music, si no tiene música; no ocupa ROOT.
-7. Tipo de monitor       → automático | VGA | 15 kHz → se guarda en /etc/rocola/display.conf (doc 05)
-8. Bootloader            → GRUB BIOS (i386-pc, embebido en BIOSBOOT) + GRUB-EFI amd64
-                           (BOOTX64.EFI en la ESP, --removable); /etc/fstab por UUID.
-                           Si el pendrive arrancó con la entrada por defecto (nomodeset)
-                           y el monitor no es de 15 kHz, el disco arranca igual: mismo
-                           video genérico (/etc/default/grub.d/rocola-video.cfg).
-                           Con el kernel sin PAE, el disco queda sólo con ese kernel.
-9. Reboot                → la PC arranca la rocola desde el disco, sola
-```
+El [programa para Windows y Linux](15-programa-pc.md) hace lo mismo por la red en una PC que ya
+arrancó con el pendrive, si ese pendrive lleva la clave de la computadora. La rocola avisa en su
+pantalla: «Me están instalando desde otra computadora. NO LA APAGUES».
 
-## Seguridad (anti-borrado)
+Preparar varias rocolas iguales de una vez no está hecho: se instalan de a una.
 
-- Selección **manual** del disco; nunca "el primero que encuentre".
-- Resumen claro de la operación destructiva antes de tocar nada.
-- Confirmación tipográfica (escribir una palabra), no solo "Enter".
-- El **propio pendrive** de instalación no aparece entre los destinos, grabado con `dd` o con Ventoy
-  (`rocola-live-disks` averigua de qué disco salió el sistema en vivo).
-- Corre solo desde el pendrive: en una rocola instalada la opción no aparece y el instalador se
-  niega, porque el disco del propio sistema aparecería como destino.
+## Desde una consola
+
+`systemctl start rocola-installer-console` abre el mismo instalador en modo texto (`whiptail`), con
+teclado, en la tty8. Ahí la confirmación se escribe: BORRAR.
+
+## Cómo funciona
+
+La app corre como el usuario `rocola`, sin permiso sobre los discos. Deja las respuestas en un archivo
+y le pide a systemd que arranque una unidad; polkit le deja arrancar solo esas:
+
+| Unidad | Qué hace |
+|--------|----------|
+| `rocola-disk-probe.service` | mira cada disco montándolo de solo lectura y escribe qué hay en `/run/rocola-system/disks.json` |
+| `rocola-installer.service` | lee `/run/rocola/install.conf`, revisa cada respuesta y corre `rocola-install --answers` |
+
+El instalador vuelve a comprobar que el disco es el que se eligió (por su número de serie o, si no
+tiene, por su tamaño y su modelo): si alguien cambió un cable en el medio, no escribe. El avance queda
+en `/run/rocola-system/install.json`, que es lo que muestran la pantalla y el programa.
+
+Después: particiona, clona el sistema en vivo con `rsync`, instala GRUB para BIOS y para UEFI x64 y
+escribe `/etc/fstab` por UUID. Si el pendrive arrancó en modo seguro, el disco también
+([03](03-boot-and-live.md)); con el kernel sin PAE, queda solo ese kernel.
 
 ## Esquema de particiones y por qué
 
@@ -80,10 +76,12 @@ arrancar repara solo (`fsck.repair=yes`), y `/music` y la ESP van con `nofail` e
 La instalación completa (particionar, clonar, GRUB) está probada en QEMU, y el disco que queda arranca
 a la UI por BIOS y por UEFI (ver [12 · Verificación](12-verificacion.md)).
 
-## Reinstalar / actualizar
+## Actualizar
 
-Volver a correr el instalador sobre el mismo disco reescribe ROOT pero puede **preservar** la
-partición `/music` (opción en la TUI). Ver [08 · Música](08-music-management.md).
+Es la misma instalación sobre un disco que ya tiene una rocola. Reescribe el sistema y conserva la
+partición `/music` y los ajustes: botones, parlantes (también los Bluetooth emparejados), tipo de
+pantalla, idioma, tema, nombre, claves de acceso y el uso con fichas. Si se corta a la mitad, la música sigue ahí y
+la próxima vez el instalador la encuentra («quedó una rocola a medio actualizar»).
 
 ## Modo desatendido (test / CI)
 

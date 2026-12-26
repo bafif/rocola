@@ -33,69 +33,61 @@ Containerfile (`rm -rf /var/lib/apt/lists/*`).
 - On UEFI, turn Secure Boot off: the jukebox's boot loader isn't signed (see [13](13-rufus-windows.en.md)).
 - For very old UEFI: use BIOS/CSM mode.
 - If it hangs right after the kernel starts on a very old CPU (some Pentium M, VIA C3, AMD
-  Geode), try the "Rocola — CPU sin PAE · without PAE (kernel 686)" entry.
+  Geode), try "For technicians" → "Very old PC: CPU without PAE".
 
 **It boots but stays at the console and the jukebox doesn't open**
 The UI is launched by the tty1 autologin (`~rocola/.bash_profile` → `startx` → `rocola-session`).
 To see the error:
 ```bash
 journalctl -u rocola-display-setup.service -b        # video config
-journalctl -b | grep -iE 'startx|xinit|Xorg|rocola-session'
+journalctl -b -t startx -t rocola-session
 ```
 It's usually video (see below) or Xorg not starting.
 
 If the UI crashes 5 times within 2 minutes, the autologin stops relaunching it and the console shows
-how to proceed. To get to the console on purpose: the GRUB entry "Rocola — consola de recuperación ·
-recovery console", both on the USB stick and on the installed disk.
+how to proceed. To get to the console on purpose: "For technicians" →
+"Recovery console" on the USB stick; on the disk, Esc as soon as it turns on.
 The `rocola` user is in the `systemd-journal` group, so `journalctl` there shows logs for the whole
 system without root.
 
-## Troubleshooting SSH (remote)
+## Entering over the network
 
-To debug a jukebox that won't open the UI, the ISO ships an SSH server that's off by default. It's only
-enabled if you boot with the GRUB entry **"Rocola — SSH por red · SSH troubleshooting"** (which passes
-`rocola.ssh` on the kernel command line); on a normal boot sshd doesn't start. It logs in as root and
-only with a public key, no passwords, and the host keys are generated in RAM on every boot, so
-the image doesn't carry fixed keys.
+The jukebox lets nobody in over the network while it has no key. With one, you can enter over SSH as root, with no
+passwords.
 
-The official ISO doesn't trust any key: `os/rootfs-overlay/root/.ssh/authorized_keys` is empty
-on purpose, so even if someone boots with `rocola.ssh`, nobody gets in. This SSH is for your own
-build.
+**Giving it a key.** The easiest is the [program](15-programa-pc.en.md), which puts it on the stick. By hand: on any
+stick, a folder called `keys` with your computer's `.pub` file. When it is plugged in, the jukebox shows whose it is
+and what it allows, and Choose has to be held for five seconds to accept it. The ones on the very stick it starts from
+are accepted by themselves: whoever made that stick already decides what runs.
 
-**Enabling it in your own build:**
-1. Paste your **public** key into `os/rootfs-overlay/root/.ssh/authorized_keys` (one line, e.g.
-   `ssh-ed25519 AAAA... vos@tu-pc`). Never put the private key there.
-2. Rebuild and re-flash: `make rootfs && make image`, then `make flash DEV=/dev/sdX`.
-3. Boot the PC with the GRUB entry **"Rocola — SSH por red · SSH troubleshooting"**.
-4. The jukebox gets an IP via DHCP (systemd-networkd). Find out the IP (on your router, or with a local
-   console via `ip -4 addr`) and connect:
-   ```bash
-   ssh -o StrictHostKeyChecking=accept-new root@<ip>
-   ```
+**Seeing and removing keys.** Settings → Information shows "Network access: ON" with the names, or OFF. They are
+removed from there. With no keys, SSH goes off.
 
-The hardened config is in `etc/ssh/sshd_config.d/10-rocola.conf`; the cmdline gate is handled by the
-`rocola-ssh-maybe` script (triggered by `rocola-ssh.service` on every boot, but it exits immediately
-unless `rocola.ssh` is present).
+```bash
+ssh root@<ip>        # the IP is in Information
+```
 
-## Video / CRT
+From the stick, the jukebox has a new identity at each boot and `ssh` will complain:
+`-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null` avoids that. The official image carries no key.
 
-**Black screen or "out of range" on a 15 kHz CRT**
-- The hardware may not support 15 kHz on that output (see [05](05-display-crt-15khz.en.md)). Try the
-  VGA/modern option.
-- To go back to VGA, plug in a VGA monitor and set `MODE=vga` in `/etc/rocola/display.conf` (or
-  reinstall choosing VGA).
+## Video
 
-**Black screen with the "Rocola — GPU / CRT 15 kHz (KMS)" entry**
-On some AMD APUs (Picasso, Raven2) the `amdgpu` driver doesn't work with the i386 kernel. Use the
-default entry, "Rocola" (see [05](05-display-crt-15khz.en.md#video-driver)).
+**The screen stays black**
+- From the stick: in the menu, "If the screen stays black".
+- From the disk: turn it off and on twice. The third time it starts in safe mode by itself.
+- On an AMD APU it usually works as it is: the driver that fails is left out.
 
-**Shifted/unsynced picture on a CRT**
-Adjust the modeline (position/size) in `display/modelines/`; every CRT varies a bit.
+**Arcade monitor or tube TV: "out of range" or stripes**
+- Settings → "Type of screen", with another monitor plugged in if needed. If the new signal shows nothing, the previous
+  one comes back after 15 seconds.
+- Not every card gives 15 kHz (see [05](05-display-crt-15khz.en.md)).
 
-**Modern monitor looks low-res**
-With the default entry, the picture goes through the firmware's framebuffer, at the resolution GRUB
-leaves. For the monitor's own, boot with "Rocola — GPU / CRT 15 kHz (KMS)"; if you install from that
-entry, the disk stays the same. Also check that `display.conf` isn't forcing 15 kHz.
+**The picture is off to a side on a tube**
+Adjust the modeline in `display/modelines/`; every tube is a little different.
+
+**A modern monitor looks blurry**
+That is safe mode, which uses the resolution the firmware leaves. To try the normal one again on the disk:
+`grub-editenv /boot/grub/grubenv unset rocola_safe`, and restart.
 
 ## Audio
 
@@ -110,13 +102,13 @@ entry, the disk stays the same. Also check that `display.conf` isn't forcing 15 
 **The buttons don't respond / do something else**
 - Check whether the encoder is in keyboard or joystick mode; both should work (see
   [06](06-arcade-controls.en.md)).
-- Menu → "Test controls" shows what each button sends; remap them with `[keys]` and `[buttons]` in
-  `/etc/rocola/rocola.toml`.
+- Hold any two buttons for five seconds: "Set up the buttons" opens and asks for them one by one.
 
 ## Music
 
 **Imported songs don't show up**
-- Force a rescan: the "Update library" menu or `mpc update`.
+- The jukebox says on screen how the copy ended. If it said nothing, the stick could not be read.
+- Force a rescan with `mpc update`.
 - Check that they were copied to `/music` and that MPD supports the formats.
 
 ## Installation

@@ -36,12 +36,30 @@ on the encoder sends.
 | Select / Play | button 0 | Enter |
 | Back / Cancel | button 1 | Esc / Backspace |
 | Play/Pause | button 2 | Space |
-| Menu (audio, info, installer) | button 3 | F10 |
+| Menu; held for three seconds, Settings | button 3 | F10 |
 | Previous / Next | buttons 4 / 5 | P / N |
 | Volume − / + | buttons 6 / 7 | − / + (or =) |
+| Coin (the coin slot, wired as one more button) | chosen when setting up | 5 |
+| Owner's key switch: opens Settings | chosen when setting up | — |
 
-Analog axes have a dead zone of 0.5 and fire a single action per movement (holding the stick
-doesn't repeat).
+## How many buttons it takes
+
+The usual is **six**: Choose, Back, Pause, Menu and the two for the volume. It works with more or with fewer, and it
+all comes from how long they are held:
+
+- **Holding the stick** up or down goes faster and faster. Holding it to a side, on a long list, jumps from letter to
+  letter.
+- **Holding Pause** skips the song, for boards without buttons 4 and 5.
+- **With a single button**: a tap is Choose, and holding it is Back (0.7 s), Menu (2 s) and Settings (5 s). Holding
+  the stick up or down while something plays changes the volume.
+
+## Setting the buttons up on screen
+
+Settings → **Set up the buttons**, or hold any two buttons for five seconds if none of them answers. The jukebox asks
+for each control and you press the one that does it; the ones you do not have are skipped. It is saved in
+`/etc/rocola/controls.conf`, which rules over what follows.
+
+## Changing them in a file
 
 The default mappings live in `app/rocola/input.py` (`DEFAULT_KEYMAP` and `DEFAULT_BUTTONMAP`). You
 can change them without touching code through the `[keys]` and `[buttons]` tables in
@@ -73,14 +91,9 @@ currently maps to. You exit with Back twice in a row or after 15 s without touch
 badly mapped encoder doesn't leave anyone stuck in there. Screenshot:
 [screenshots/ui-inputtest.png](screenshots/ui-inputtest.png).
 
-## Accessing the installer
+## Installing with the controls
 
-The **guided installer** is opened from the menu (button 3 or F10) → "Install to disk". There's no
-direct shortcut, so it can't be triggered by accident during normal use, and the installer asks for
-confirmation before touching a disk. The option only appears when the jukebox is running from the
-USB stick.
-
-The installer is a text screen operated with a **keyboard**: the confirmation is typed, and an
-encoder in joystick mode doesn't send keys to the console. To install, you have to plug one in.
+"Install to disk" is in Settings and takes the stick and one button ([04](04-installer.en.md)). There is no direct
+shortcut, so nobody opens it by accident, and the option is there only when the jukebox runs from the USB stick.
 
 Next: [07 · The app](07-rocola-app.en.md).

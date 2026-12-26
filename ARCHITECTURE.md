@@ -14,11 +14,12 @@ Un **pendrive booteable** que convierte una PC de escritorio vieja en una **roco
 | Hardware viejo (~2 GB RAM, 32-bit) | Debian **i386**, kernel `686-pae` (fallback `686` no-PAE) |
 | Base del SO | **Imagen de contenedor `FROM i386/debian:bookworm`** (Podman; bookworm aún publica kernel/booteable i386; trixie lo discontinuó) |
 | Arranque | **BIOS** (PCs 32 y 64-bit) **+ UEFI x64** (`grub-efi-amd64` carga kernel i386) |
-| Monitores | **VGA 31 kHz + arcade/TV 15 kHz** con modelines fijos |
+| Monitores | **VGA 31 kHz + arcade/TV 15 kHz**, reconocidos solos; ante la duda, prueba y pregunta |
 | Controles | Encoder USB **teclado y/o joystick**, autodetectado (SDL) |
 | App | **UI propia SDL2** (Python + pygame-ce) sobre **MPD** |
-| Instalación | **Live en el pendrive + disparo manual → instalador guiado** (nunca auto-formatea) |
-| Música | **Precargada** + **import desde 2º USB** a partición de datos persistente |
+| Instalación | **Live en el pendrive + instalación desde la misma pantalla** (nunca auto-formatea), o por la red |
+| Música | **Desde otro pendrive**, **en el mismo pendrive** o **precargada**; instalada, en una partición persistente |
+| Privilegios | La app no es root: pide por archivos en `/run` y polkit le deja arrancar unas pocas unidades |
 
 ## 2. Pipeline de build (contenedor → pendrive)
 
@@ -62,7 +63,7 @@ Encendido + pendrive
    └─► GRUB (BIOS o UEFI x64)
          └─► kernel i386 + initrd (live-boot)
                └─► monta filesystem.squashfs con overlay en RAM/tmpfs  (no escribe el USB)
-                     └─► systemd: rocola-display-setup (driver y modo VGA/15 kHz)
+                     └─► systemd: rocola-display-setup (reconoce la pantalla)
                            └─► autologin de `rocola` en tty1 → startx → rocola-session
                                  └─► PipeWire + MPD (en la sesión)  +  app SDL2 fullscreen
 ```
@@ -74,39 +75,37 @@ Encendido + pendrive
 
 Detalle: [docs/03-boot-and-live.md](docs/03-boot-and-live.md).
 
-## 4. Instalador guiado (clonado al disco)
+## 4. Instalar en el disco
 
-Disparo **manual** desde la rocola en vivo (menú → «Instalar en disco»; F10 o botón 3 de arcade):
+Se dispara a mano desde la rocola en vivo (Ajustes → «Instalar en disco») y se maneja con la palanca y un botón.
 
 ```
-rocola-install (whiptail, como root en tty8; se maneja con teclado)
-  1. Pregunta el idioma (español | inglés)   → lo guarda en el disco instalado
-  2. Detecta discos (modelo, tamaño)         → se elige el destino (mínimo 14 GB)
-  3. Confirmación tipeada anti-borrado        (muestra qué se va a destruir)
-  4. Particiona destino (GPT):
-        BIOSBOOT (ef02, BIOS) · ESP (FAT32, UEFI) · ROOT (ext4) · DATOS /music (ext4, persistente)
-  5. Clona el SO:  rsync del sistema vivo (/)  →  ROOT; la música precargada → /music
-  6. Pregunta el tipo de monitor (auto | VGA | 15 kHz) → persiste la elección
-  7. Instala GRUB en el destino (BIOS + UEFI x64), genera fstab; mismo modo de video que el live
-  8. Reboot → la PC arranca la rocola sola desde el disco
+app (usuario rocola)                          root
+  «Instalar en disco» ──► rocola-disk-probe ──► qué hay en cada disco
+  se elige disco, actualizar o de cero, música
+  mantener Elegir 5 s ──► install.conf ──► rocola-install --answers
+        ▲                                         1. comprueba que el disco es el elegido
+        └────────── avance (install.json) ◄────── 2. particiona (GPT): BIOSBOOT · ESP · ROOT · /music
+                                                  3. clona el sistema en vivo con rsync
+                                                  4. suma la música y los ajustes
+                                                  5. GRUB para BIOS y UEFI x64, fstab
 ```
 
-El instalador nunca formatea un disco sin que alguien lo haya elegido y confirmado.
+Las mismas respuestas pueden llegar por la red, del programa para Windows y Linux. El instalador nunca formatea un
+disco sin que alguien lo haya elegido y confirmado. Actualizar conserva la música y los ajustes.
 
-Detalle: [docs/04-installer.md](docs/04-installer.md).
+Detalle: [docs/04-installer.md](docs/04-installer.md) y [docs/15-programa-pc.md](docs/15-programa-pc.md).
 
 ## 5. Subsistema de video (VGA + 15 kHz)
 
-La idea es que los dos tipos de monitor de tubo anden sin configurar nada después de instalar:
+Los dos tipos de monitor andan sin configurar nada:
 
-- En monitores con un EDID que sirve (VGA o modernos) se usan los modos estándar.
-- En un CRT de 15 kHz (arcade o TV, sin un EDID confiable) se fuerzan modelines de 15 kHz
-  fijos, NTSC o PAL según el estándar de TV.
-- El tipo de monitor se elige una sola vez, en el instalador, y queda guardado; de ahí en adelante
-  cada arranque lo aplica solo.
-- Los 15 kHz dependen de que la placa de video y el driver los acepten. El sistema no puede saber
-  si el monitor muestra imagen, así que no vuelve solo a VGA: con un CRT en negro se enchufa un
-  monitor VGA y se cambia el modo en `/etc/rocola/display.conf`.
+- El kernel maneja la placa (KMS), así que se puede leer qué pantalla hay. Un monitor que se presenta usa sus modos.
+- Algo en la salida VGA que no dice qué es casi siempre es un tubo de 15 kHz: se le da esa señal, calculada por
+  switchres, con una **carta de ajuste**. Si nadie aprieta un botón en 15 segundos, vuelve la señal de un monitor.
+- «Tipo de pantalla» permite elegirlo a mano, con la misma vuelta atrás.
+- Si dos arranques del disco no llegan a la pantalla, el tercero va en modo seguro, sin tocar la placa.
+- Los 15 kHz dependen de que la placa y el driver los acepten.
 
 Detalle: [docs/05-display-crt-15khz.md](docs/05-display-crt-15khz.md).
 
@@ -157,7 +156,9 @@ Detalle: [docs/08-music-management.md](docs/08-music-management.md).
 os/         el SO: Containerfile (FROM i386/debian:bookworm) + archivos que se superponen a la raíz
 image/      empaquetado: rootfs -> ISO híbrida booteable (squashfs + GRUB BIOS/UEFI)
 app/        la UI de la rocola (Python + pygame/SDL2), cliente MPD, entrada, temas, tests
-installer/  instalador guiado (TUI con whiptail) que clona el sistema al disco
+installer/  lo que copia el sistema al disco; lo manejan la app, la red o una consola
+desktop/    el programa para Windows y Linux: hace el pendrive e instala por la red
+samples/    la música de muestra, con el origen de cada grabación
 display/    modelines de 15 kHz y la configuración de video VGA/CRT
 docs/       un documento por subsistema
 landing/    la página de bafif.github.io/rocola/ (estática, en español y en inglés)

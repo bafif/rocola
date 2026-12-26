@@ -12,9 +12,14 @@ extensión `.iso` para que Windows/Rufus/Ventoy la reconozcan sin dudar).
 ## Requisitos
 
 - Un pendrive de **1 GB o más**: la imagen ocupa unos 671 MiB y el sistema en vivo no escribe en
-  el pendrive (la música entra desde otro pendrive, ver [08](08-music-management.md)).
+  el pendrive (la música entra desde otro pendrive, o en este mismo si lo hace el programa, ver [08](08-music-management.md)).
 - La imagen: `out/rocola-i386.img` recién construida (ver [02](02-build-pipeline.md)) **o** el
   `.iso` descargado desde [Releases](https://github.com/bafif/rocola/releases/latest).
+
+## Lo más fácil: el programa de la rocola
+
+El [programa para Windows y Linux](15-programa-pc.md) baja la imagen, la graba, la comprueba y deja en el
+mismo pendrive un lugar para la música. Lo que sigue es para hacerlo con otra herramienta.
 
 ## En Windows (Rufus / Ventoy / balenaEtcher)
 

@@ -36,12 +36,30 @@ manda cada botón del encoder.
 | Seleccionar / Reproducir | botón 0 | Enter |
 | Atrás / Cancelar | botón 1 | Esc / Backspace |
 | Play/Pausa | botón 2 | Espacio |
-| Menú (audio, info, instalador) | botón 3 | F10 |
+| Menú; mantenido tres segundos, Ajustes | botón 3 | F10 |
 | Anterior / Siguiente | botones 4 / 5 | P / N |
 | Volumen − / + | botones 6 / 7 | − / + (o =) |
+| Ficha (monedero, conectado como un botón más) | se elige al configurar | 5 |
+| Llave del dueño: abre Ajustes | se elige al configurar | — |
 
-Los ejes analógicos tienen zona muerta de 0,5 y disparan una sola acción por cada movimiento
-(mantener el stick apretado no repite).
+## Cuántos botones hacen falta
+
+Lo normal son **seis**: Elegir, Atrás, Pausa, Menú y los dos de volumen. Con más o con menos también
+anda, y todo sale de cuánto se mantiene:
+
+- **Mantener la palanca** arriba o abajo avanza cada vez más rápido. Mantenerla a un costado, en una
+  lista larga, salta de letra en letra.
+- **Mantener Pausa** salta la canción, para quien no tiene los botones 4 y 5.
+- **Con un solo botón**: tocarlo es Elegir, mantenerlo es Atrás (0,7 s), Menú (2 s) y Ajustes (5 s).
+  Mantener la palanca hacia arriba o abajo mientras suena algo cambia el volumen.
+
+## Configurar los botones desde la pantalla
+
+Ajustes → **Configurar botones**, o mantener dos botones cualesquiera cinco segundos si ninguno
+responde. La rocola va pidiendo cada control y se aprieta el que corresponde; los que no hay se
+saltean. Se guarda en `/etc/rocola/controls.conf`, que manda sobre lo que sigue.
+
+## Cambiarlos en un archivo
 
 Los mapeos por defecto están en `app/rocola/input.py` (`DEFAULT_KEYMAP` y `DEFAULT_BUTTONMAP`). Se
 cambian sin tocar código con las tablas `[keys]` y `[buttons]` de `/etc/rocola/rocola.toml`, que se
@@ -72,13 +90,9 @@ tecla o botón aparece con el nombre o el índice que va en `[keys]`/`[buttons]`
 toca hoy. Se sale con Atrás dos veces seguidas o a los 15 s sin tocar nada, así un encoder mal
 mapeado no deja a nadie adentro. Captura: [screenshots/ui-inputtest.png](screenshots/ui-inputtest.png).
 
-## Acceso al instalador
+## Instalar con los controles
 
-El **instalador guiado** se abre desde el menú (botón 3 o F10) → «Instalar en disco». No hay atajo
-directo, para no dispararlo sin querer durante el uso normal, y el instalador pide confirmación
-antes de tocar un disco. La opción solo aparece cuando la rocola corre desde el pendrive.
-
-El instalador es una pantalla de texto que se maneja con **teclado**: la confirmación se tipea, y
-un encoder en modo joystick no manda teclas a la consola. Para instalar hay que enchufar uno.
+«Instalar en disco» está en Ajustes y se maneja con la palanca y un botón ([04](04-installer.md)). No hay un atajo
+directo, para que nadie lo abra sin querer, y la opción solo aparece cuando la rocola corre desde el pendrive.
 
 Siguiente: [07 · La app](07-rocola-app.md).

@@ -14,11 +14,12 @@ A **bootable USB stick** that turns an old desktop PC into a dedicated **jukebox
 | Old hardware (~2 GB RAM, 32-bit) | Debian **i386**, `686-pae` kernel (non-PAE `686` fallback) |
 | OS base | **Container image `FROM i386/debian:bookworm`** (Podman; bookworm still ships a bootable i386 kernel; trixie dropped it) |
 | Boot | **BIOS** (32- and 64-bit PCs) **+ UEFI x64** (`grub-efi-amd64` loads an i386 kernel) |
-| Monitors | **31 kHz VGA + 15 kHz arcade/TV** with fixed modelines |
+| Monitors | **31 kHz VGA + 15 kHz arcade/TV**, recognized by itself; when in doubt, it tries and asks |
 | Controls | USB **keyboard and/or joystick** encoder, autodetected (SDL) |
 | App | **Custom SDL2 UI** (Python + pygame-ce) on top of **MPD** |
-| Installation | **Live on the USB stick + manual trigger → guided installer** (never auto-formats) |
-| Music | **Preloaded** + **import from a 2nd USB drive** into a persistent data partition |
+| Installation | **Live on the USB stick + installing from the same screen** (never auto-formats), or over the network |
+| Music | **From another stick**, **on the same stick** or **preloaded**; once installed, on a persistent partition |
+| Privileges | The app is not root: it asks through files in `/run`, and polkit lets it start a few units |
 
 ## 2. Build pipeline (container → USB stick)
 
@@ -62,7 +63,7 @@ Power on + USB stick
    └─► GRUB (BIOS or UEFI x64)
          └─► i386 kernel + initrd (live-boot)
                └─► mounts filesystem.squashfs with an overlay in RAM/tmpfs  (doesn't write to the USB)
-                     └─► systemd: rocola-display-setup (driver and VGA/15 kHz mode)
+                     └─► systemd: rocola-display-setup (recognizes the screen)
                            └─► autologin of `rocola` on tty1 → startx → rocola-session
                                  └─► PipeWire + MPD (in the session)  +  fullscreen SDL2 app
 ```
@@ -74,39 +75,39 @@ Power on + USB stick
 
 Details: [docs/03-boot-and-live.en.md](docs/03-boot-and-live.en.md).
 
-## 4. Guided installer (cloning to disk)
+## 4. Installing to the disk
 
-**Manual** trigger from the live jukebox (menu → “Install to disk”; F10 or arcade button 3):
+It is triggered by hand from the live jukebox (Settings → "Install to disk") and takes the stick and one button.
 
 ```
-rocola-install (whiptail, as root on tty8; keyboard-driven)
-  1. Asks for the language (Spanish | English) → saves it on the installed disk
-  2. Detects disks (model, size)             → you pick the target (14 GB minimum)
-  3. Typed anti-wipe confirmation             (shows what will be destroyed)
-  4. Partitions the target (GPT):
-        BIOSBOOT (ef02, BIOS) · ESP (FAT32, UEFI) · ROOT (ext4) · DATOS /music (ext4, persistent)
-  5. Clones the OS:  rsync of the live system (/)  →  ROOT; the preloaded music → /music
-  6. Asks for the monitor type (auto | VGA | 15 kHz) → persists the choice
-  7. Installs GRUB on the target (BIOS + UEFI x64), generates fstab; same video mode as the live system
-  8. Reboot → the PC boots the jukebox on its own from disk
+app (user rocola)                             root
+  "Install to disk" ────► rocola-disk-probe ──► what is on each disk
+  choose disk, update or from scratch, music
+  hold Choose 5 s ──────► install.conf ──► rocola-install --answers
+        ▲                                         1. checks that the disk is the chosen one
+        └────────── progress (install.json) ◄──── 2. partitions (GPT): BIOSBOOT · ESP · ROOT · /music
+                                                  3. clones the live system with rsync
+                                                  4. adds the music and the settings
+                                                  5. GRUB for BIOS and UEFI x64, fstab
 ```
 
-The installer never formats a disk unless someone has selected it and confirmed.
+The same answers can come over the network, from the program for Windows and Linux. The installer never formats a disk
+unless someone has chosen it and confirmed. Updating keeps the music and the settings.
 
-Details: [docs/04-installer.en.md](docs/04-installer.en.md).
+Details: [docs/04-installer.en.md](docs/04-installer.en.md) and [docs/15-programa-pc.en.md](docs/15-programa-pc.en.md).
 
 ## 5. Video subsystem (VGA + 15 kHz)
 
-The idea is for both kinds of CRT monitor to work without configuring anything after installing:
+Both kinds of monitor work without configuring anything:
 
-- On monitors with a usable EDID (VGA or modern), the standard modes are used.
-- On a 15 kHz CRT (arcade or TV, without a reliable EDID), fixed 15 kHz modelines are forced,
-  NTSC or PAL depending on the TV standard.
-- The monitor type is chosen once, in the installer, and saved; from then on every boot applies it
-  automatically.
-- 15 kHz depends on the video card and the driver accepting it. The system can't tell whether the
-  monitor is showing a picture, so it doesn't fall back to VGA on its own: if the CRT stays black,
-  plug in a VGA monitor and change the mode in `/etc/rocola/display.conf`.
+- The kernel drives the card (KMS), so it can be read which screen is there. A monitor that introduces itself uses its
+  modes.
+- Something on the VGA output that does not say what it is, is almost always a 15 kHz tube: it gets that signal,
+  worked out by switchres, with a **test card**. If nobody presses a button in 15 seconds, the signal of a monitor
+  comes back.
+- "Type of screen" lets you choose it by hand, with the same way back.
+- If two boots from the disk do not reach the screen, the third one goes in safe mode, without touching the card.
+- 15 kHz depends on the card and the driver accepting it.
 
 Details: [docs/05-display-crt-15khz.en.md](docs/05-display-crt-15khz.en.md).
 
@@ -158,7 +159,9 @@ Details: [docs/08-music-management.en.md](docs/08-music-management.en.md).
 os/         the OS: Containerfile (FROM i386/debian:bookworm) + files overlaid on the root filesystem
 image/      packaging: rootfs -> bootable hybrid ISO (squashfs + GRUB BIOS/UEFI)
 app/        the jukebox UI (Python + pygame/SDL2), MPD client, input, themes, tests
-installer/  guided installer (whiptail TUI) that clones the system to disk
+installer/  what copies the system to the disk; driven by the app, the network or a console
+desktop/    the program for Windows and Linux: makes the stick and installs over the network
+samples/    the sample music, with where each recording comes from
 display/    15 kHz modelines and the VGA/CRT video setup
 docs/       one document per subsystem
 landing/    the page at bafif.github.io/rocola/ (static, in Spanish and English)

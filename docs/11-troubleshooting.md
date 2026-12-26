@@ -33,69 +33,61 @@ Containerfile (`rm -rf /var/lib/apt/lists/*`).
 - Por UEFI, desactivá Secure Boot: el cargador de la rocola no está firmado (ver [13](13-rufus-windows.md)).
 - Para UEFI muy viejo: usá modo BIOS/CSM.
 - Si se cuelga apenas arranca el kernel en una CPU muy vieja (algunos Pentium M, VIA C3, AMD
-  Geode), probá la entrada «Rocola — CPU sin PAE · without PAE (kernel 686)».
+  Geode), probá «Opciones para técnicos» → «PC muy vieja: procesador sin PAE».
 
 **Arranca pero queda en consola, no abre la rocola**
 La UI la lanza el autologin de tty1 (`~rocola/.bash_profile` → `startx` → `rocola-session`).
 Para ver el error:
 ```bash
 journalctl -u rocola-display-setup.service -b        # config de video
-journalctl -b | grep -iE 'startx|xinit|Xorg|rocola-session'
+journalctl -b -t startx -t rocola-session
 ```
 Suele ser video (ver abajo) o que Xorg no levantó.
 
 Si la UI se cae 5 veces en 2 minutos, el autologin deja de relanzarla y la consola muestra cómo
-seguir. Para entrar a la consola a propósito: la entrada de GRUB «Rocola — consola de recuperación ·
-recovery console», que está en el pendrive y en el disco instalado.
+seguir. Para entrar a la consola a propósito: «Opciones para técnicos» →
+«Consola de recuperación» en el pendrive; en el disco, Esc apenas prende.
 El usuario `rocola` está en el grupo `systemd-journal`, así que ahí `journalctl` muestra los logs
 de todo el sistema sin root.
 
-## SSH de troubleshooting (remoto)
+## Entrar por la red
 
-Para depurar una rocola que no abre la UI, el ISO trae un SSH que está apagado por defecto. Solo
-se habilita si arrancás con la entrada de GRUB **«Rocola — SSH por red · SSH troubleshooting»** (que
-pasa `rocola.ssh` en la línea de comandos del kernel); en el arranque normal sshd no se levanta. Entra como root y
-solo con clave pública, sin contraseñas, y las host keys se generan en RAM en cada arranque, así que
-la imagen no lleva claves fijas.
+La rocola no deja entrar a nadie por la red mientras no tenga una clave. Con una, se puede entrar por SSH
+como root, sin contraseñas.
 
-El ISO oficial no confía en ninguna clave: `os/rootfs-overlay/root/.ssh/authorized_keys` está vacío
-a propósito, y aunque alguien arranque con `rocola.ssh` no entra nadie. Este SSH es para tu propio
-build.
+**Darle una clave.** Lo más fácil es el [programa](15-programa-pc.md), que la pone en el pendrive. A
+mano: en un pendrive cualquiera, una carpeta `claves` con el archivo `.pub` de tu computadora. Al
+enchufarlo, la rocola muestra de quién es y qué permite, y hay que mantener Elegir cinco segundos para aceptarla.
+Las que están en el mismo pendrive con el que arranca se aceptan solas: quien hizo ese pendrive ya decide qué corre.
 
-**Habilitarlo en tu propio build:**
-1. Pegá tu clave **pública** en `os/rootfs-overlay/root/.ssh/authorized_keys` (una línea, p. ej.
-   `ssh-ed25519 AAAA... vos@tu-pc`). Nunca pongas la clave privada.
-2. Reconstruí y regrabá: `make rootfs && make image`, luego `make flash DEV=/dev/sdX`.
-3. Booteá la PC con la entrada de GRUB **«Rocola — SSH por red · SSH troubleshooting»**.
-4. La rocola toma IP por DHCP (systemd-networkd). Averiguá la IP (en tu router, o con consola local
-   `ip -4 addr`) y conectate:
-   ```bash
-   ssh -o StrictHostKeyChecking=accept-new root@<ip>
-   ```
+**Ver y quitar claves.** Ajustes → Información muestra «Acceso por red: PRENDIDO» con los nombres, o
+APAGADO. Desde ahí se quitan. Sin claves, el SSH se apaga.
 
-Config endurecida en `etc/ssh/sshd_config.d/10-rocola.conf`; el gate por cmdline lo hace el script
-`rocola-ssh-maybe` (lo dispara `rocola-ssh.service` en cada arranque, pero sale de inmediato salvo
-que esté `rocola.ssh`).
+```bash
+ssh root@<ip>        # la IP está en Información
+```
 
-## Video / CRT
+Desde el pendrive, la rocola tiene una identidad nueva en cada arranque y `ssh` va a protestar:
+`-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null` lo evita. La imagen oficial no trae ninguna clave.
 
-**Pantalla negra o "fuera de rango" en CRT 15 kHz**
-- El hardware puede no soportar 15 kHz por esa salida (ver [05](05-display-crt-15khz.md)). Probá la
-  opción VGA/moderno.
-- Para volver a VGA, enchufá un monitor VGA y poné `MODE=vga` en `/etc/rocola/display.conf` (o
-  reinstalá eligiendo VGA).
+## Video
 
-**Pantalla negra con la entrada «Rocola — GPU / CRT 15 kHz (KMS)»**
-En algunas APU de AMD (Picasso, Raven2) el driver `amdgpu` no anda con el kernel i386. Usá la
-entrada por defecto, «Rocola» (ver [05](05-display-crt-15khz.md#driver-de-video)).
+**La pantalla queda negra**
+- Desde el pendrive: en el menú, «Si la pantalla queda negra».
+- Desde el disco: apagala y prendela dos veces. A la tercera arranca sola en modo seguro.
+- En una APU de AMD, en general anda sin hacer nada: el driver que falla queda afuera.
 
-**Imagen corrida/sin sincronizar en CRT**
-Ajustá el modeline (posición/tamaño) en `display/modelines/`; cada CRT varía un poco.
+**Arcade o TV de tubo: «fuera de rango» o rayas**
+- Ajustes → «Tipo de pantalla», con otro monitor enchufado si hace falta. Si la señal nueva no se ve, a los 15
+  segundos vuelve la de antes.
+- No todas las placas dan 15 kHz (ver [05](05-display-crt-15khz.md)).
 
-**Monitor moderno se ve a baja resolución**
-Con la entrada por defecto, la imagen sale por el framebuffer del firmware, a la resolución que deja
-GRUB. Para la del monitor, arrancá con «Rocola — GPU / CRT 15 kHz (KMS)»; si instalás desde esa
-entrada, el disco queda igual. Revisá también que `display.conf` no esté forzando 15 kHz.
+**Imagen corrida en un tubo**
+Se ajusta el modeline en `display/modelines/`; cada tubo varía un poco.
+
+**Un monitor moderno se ve borroso**
+Es el modo seguro, que usa la resolución que deja el firmware. Para volver a probar el normal en el disco:
+`grub-editenv /boot/grub/grubenv unset rocola_safe` y reiniciar.
 
 ## Audio
 
@@ -109,13 +101,13 @@ entrada, el disco queda igual. Revisá también que `display.conf` no esté forz
 
 **Los botones no responden / hacen otra cosa**
 - Mirá si el encoder está en modo teclado o joystick; ambos deberían andar (ver [06](06-arcade-controls.md)).
-- Con menú → «Probar controles» ves qué manda cada botón; reasignalos con `[keys]` y `[buttons]` en
-  `/etc/rocola/rocola.toml`.
+- Mantené dos botones cualesquiera cinco segundos: se abre «Configurar botones», que los pide de a uno.
 
 ## Música
 
 **No aparecen las canciones importadas**
-- Forzá re-scan: menú "Actualizar biblioteca" o `mpc update`.
+- La rocola dice en pantalla cómo terminó la copia. Si no dijo nada, el pendrive no se pudo leer.
+- Forzá un re-escaneo con `mpc update`.
 - Verificá que se copiaron a `/music` y que los formatos los soporta MPD.
 
 ## Instalación
