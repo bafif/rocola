@@ -98,7 +98,7 @@ def music(tmp_path):
     (root / "Soda" / "Signos").mkdir(parents=True)
     songs = {
         "Soda/Signos/01 - Signos.mp3": os.urandom(70_001),
-        "Soda/Signos/Prófugos: ¿qué?.mp3": os.urandom(4096),
+        f"Soda/Signos/Prófugos{'' if os.name == 'nt' else ':?'}.mp3": os.urandom(4096),
         "Ñoquis del 29 con un nombre largo que no entra en ocho letras 🎵.ogg": os.urandom(10),
         "vacía.mp3": b"",
     }
@@ -112,7 +112,7 @@ def burned(tmp_path, folders, size=600 << 20):
     iso, disk = fake_iso(tmp_path / "r.iso"), tmp_path / "disk"
     with open(disk, "wb") as out:
         out.truncate(size)
-    fd = os.open(disk, os.O_RDWR)
+    fd = os.open(disk, os.O_RDWR | getattr(os, "O_BINARY", 0))
     steps = []
     left = pc.burn(
         fd, size, iso, folders, {"pc.pub": "ssh-ed25519 AAAA pc\n"}, lambda *a: steps.append(a)
@@ -334,7 +334,9 @@ def test_installing_over_the_network(monkeypatch):
         "SESSION_MUSIC=yes",
     ]
     # The same answers rocola-install takes, none more.
-    script = (Path(__file__).resolve().parents[2] / "installer/rocola-install").read_text()
+    script = (Path(__file__).resolve().parents[2] / "installer/rocola-install").read_text(
+        encoding="utf-8"
+    )
     for line in lines:
         assert line.split("=")[0] + "=" in script
 
@@ -386,3 +388,80 @@ def test_the_window_opens_and_goes_through_its_pages(monkeypatch):
         window.root.update()
         assert window.box.winfo_children()
     window.root.destroy()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a pseudo terminal")
+def test_the_terminal_version_goes_from_the_menu_to_the_last_question(tmp_path):
+    """The real program in a real terminal: an ISO, music, no keys, and a wrong name for the
+    stick. What writes is replaced, so nothing can be written."""
+    import pty
+    import select
+    import time
+
+    iso = fake_iso(tmp_path / "r.iso")
+    script = tmp_path / "run.py"
+    script.write_text(
+        f"""import sys
+sys.path.insert(0, {str(Path(pc.__file__).parent)!r})
+import rocola_pc as pc
+pc.latest = lambda: None
+disk = pc.Disk("/dev/none", "Kingston X", 16_000_000_000, inside=["Fotos"], used=5_000_000_000)
+pc.list_disks = lambda: [disk]
+pc.make_stick = lambda job, report, terminal: print("WRITES", job["name"], job["folders"]) or 0
+sys.argv = ["rocola_pc.py", "--tui", "--lang", "es"]
+pc.main()
+"""
+    )
+    child, fd = pty.fork()
+    if child == 0:
+        os.environ["TERM"] = "xterm"
+        os.execv(sys.executable, [sys.executable, str(script)])
+    seen = ""
+
+    def until(text: str) -> None:
+        nonlocal seen
+        end = time.monotonic() + 10
+        while text not in seen:
+            assert time.monotonic() < end, seen[-600:]
+            if select.select([fd], [], [], 0.2)[0]:
+                seen += os.read(fd, 65536).decode("utf-8", "replace")
+        seen = seen.split(text, 1)[1]
+
+    def send(text: str) -> None:
+        time.sleep(0.1)  # the terminal changes how it reads between one question and the next
+        os.write(fd, text.encode())
+
+    def up_to_the_name() -> None:
+        until("Preparar un pendrive")
+        until("Flechas")
+        send("\r")
+        until("Un ISO que ya bajé")
+        until("Flechas")
+        send("\r")
+        until("Ruta del ISO")
+        send(f"{iso}\r")
+        until("Carpeta con música")
+        send(f"{tmp_path}\r")
+        until("0 canciones")
+        until("Carpeta con música")
+        send("\r")
+        until("Espacio para marcar")
+        send("\r")
+        until("Kingston X · 16 GB · Fotos · 5 GB ocupados")
+        until("Flechas")
+        send("\r")
+        until("escribí su nombre: Kingston X")
+
+    up_to_the_name()
+    send("otro\r")
+    until("Ese no es el nombre")
+    send("\r")
+    up_to_the_name()
+    send("kingston x\r")
+    until("WRITES Kingston X")
+    until("El pendrive está listo")
+    send("\r")
+    until("Flechas")
+    send("\x1b")
+    assert os.waitpid(child, 0)[1] == 0
+    os.close(fd)
