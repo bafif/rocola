@@ -48,64 +48,106 @@ reciente de pygame hay que probarlo en la ISO.
 | `setup.py` | instalar en disco, tipo de pantalla con su carta de ajuste, claves de acceso |
 | `system.py` | lo que la app le pide a root y lo que root contesta, por archivos en `/run` |
 | `importer.py` | la copia de la música de un pendrive |
+| `music.py` | cuánto ocupa la música, cuánto lugar queda y cómo se borra |
 | `jukebox.py`, `settings.py` | fichas, fila y ajustes guardados |
 | `sysinfo.py` | datos de la pantalla de información (drivers, resolución, IP) |
 | `i18n.py` | los textos de pantalla en español e inglés, y qué idioma mostrar |
 
 ## Escenas (UI)
 
-- **Biblioteca**: por artista y álbum. Arriba, «Todas las canciones» y los artistas (por nombre; los
-  temas sin tag de artista van al final, en «(sin artista)»), con cuántas canciones tiene cada uno.
-  Un artista muestra «Todas de …» y sus álbumes, del más viejo al más nuevo según el tag `Date`; si
-  tiene un solo álbum, se abre ese álbum directamente. Un álbum lista sus temas por disco y número
-  de pista. Se agrupa por `AlbumArtist` si está (así un compilado queda junto) y si no por `Artist`.
-  Con un solo artista (o ninguno con tags) queda la lista plana de canciones. Se ve como tarjetas en
-  dos columnas, una página por vez (10 en una pantalla plana, 8 en un monitor de tubo, 6 a 15 kHz y
-  en el TV), cada una con su código (A1, A2…) y la marquesina arriba, que dice dónde se está. Los
-  artistas y los álbumes son tarjetas de índice, con cuántas canciones tienen; las canciones,
-  tarjetas con el título y el artista. ↑/↓ de a una, ←/→ una página entera (de la última vuelve a la
-  primera); Atrás sube un nivel y, desde arriba, va a «Reproduciendo». Al recargarse la biblioteca
-  (pendrive, «Buscar canciones nuevas») se vuelve al mismo lugar. Seleccionar una canción → si no
-  suena nada (o está en pausa) la reproduce; si ya suena otra, la suma al final de la cola. Todo
-  sale del `listallinfo` que ya se carga: navegar no le pide nada más a MPD.
-- **Reproduciendo**: a la izquierda, un disco de 45 que gira (por reloj: a 45 rpm igual a 50 que a
-  60 Hz; quieto en pausa y con `effects = "apagado"`) con la **portada** como etiqueta, recortada al
-  centro si no es cuadrada; a la derecha, título, artista, álbum, lámparas para lo que avanzó la
-  canción (con el tiempo) y para el volumen, el estado si no está sonando y «A continuación» (la
-  canción siguiente de la cola, pedida sólo cuando la cola cambia). Si no entra todo, primero se va
-  el álbum y después «A continuación». La portada es la de su carpeta (`cover.jpg`, `cover.png` o
-  `cover.webp`, lo que busca el `albumart` de MPD) o, si no, la embebida en el archivo
-  (`readpicture`). Se pide una vez por canción, en bloques de 1 MiB (`binarylimit`), y se ignora si
-  pesa más de 8 MB. Los textos largos se cortan con «…».
-- **Leyenda**: abajo de la biblioteca y de «Reproduciendo», qué hace cada control ahí, dibujado como
-  los del gabinete: la palanca (↑↓, ←→) y cada botón como una tapa redonda con su número, el mismo
-  de [06](06-arcade-controls.md) y de «Probar controles» (sin número si ningún botón hace esa
-  acción). Lo que no entra se deja afuera; en la biblioteca, a la derecha va la página.
-- **Al prender y sin nadie**: al arrancar, la marquesina se enciende en un segundo y sus lámparas se
-  prenden de a una (cualquier botón lo saltea; con `effects = "apagado"` arranca prendida). Si nadie
-  toca nada durante 5 minutos: con música, pasa sola a «Reproduciendo»; sin música, entra en modo
-  atracción, con las lámparas corriendo y la marquesina que invita a elegir una canción. En los dos
-  casos el primer botón vuelve a la pantalla de antes y no hace nada más. «Probar controles» y el
-  emparejamiento Bluetooth no se dejan solos.
-- **Menú** (botón 3 o F10): lo de cualquiera. Ver la fila, buscar, el volumen y lo que la
-  botonera no tenga; desde el pendrive, también Ajustes. Los menús son
-  el tema en versión sobria: fondo liso, la letra de texto, sin arte ni efectos.
-- **La fila**: lo que suena y lo que espera, con cuánto falta para cada una. Elegir una canción la suma
-  y dice después de cuántas suena; la que ya espera no entra dos veces.
+Las pantallas de elegir y escuchar llevan el tema completo. Los menús son el mismo tema en versión
+sobria: fondo liso, la letra de texto, sin arte ni efectos.
+
+### Biblioteca
+
+La música por artista y álbum, como tarjetas en dos columnas: 10 por página en una pantalla plana, 8
+en un monitor de tubo, 6 a 15 kHz y en el TV. Cada tarjeta lleva su código (A1, A2…) y la marquesina,
+arriba, dice dónde se está. Primero va «Todas las canciones» y después los artistas, con cuántas
+canciones tiene cada uno.
+
+- **Un artista** muestra «Todas de …» y sus álbumes, del más viejo al más nuevo según el tag `Date`.
+  Si tiene uno solo, se abre ese álbum directamente. Se agrupa por `AlbumArtist` si está, así un
+  compilado queda junto, y si no por `Artist`.
+- **Un álbum** lista sus temas por disco y número de pista. Las dos primeras tarjetas son «Reproducir
+  todo» y «Mezclar»; el cursor arranca en la primera canción. Las mismas dos tarjetas están en «Todas
+  de …».
+- **Lo que no tiene tags** toma el artista, el álbum y el título de sus carpetas y del nombre del
+  archivo ([08](08-music-management.md)). Lo que ni así tiene artista va al final, en «(sin artista)».
+  Con un solo artista queda la lista plana de canciones.
+
+Los controles:
+
+- ↑/↓: de a una tarjeta; si se mantiene, cada vez más rápido.
+- ←/→: una página entera. Si se mantiene, salta de letra donde los nombres están en orden y de página
+  en el resto.
+- Elegir: abre la tarjeta o pide la canción. Si no suena nada, o está en pausa, la canción arranca; si
+  ya suena otra, espera su turno y la pantalla dice después de cuántas suena. La que ya espera no
+  entra dos veces. Sin música cargada, abre la prueba de parlantes.
+- Atrás: sube un nivel y, desde arriba, va a «Reproduciendo».
+
+Al recargarse la biblioteca (un pendrive, «Buscar canciones nuevas») se vuelve al mismo lugar. Todo
+sale del `listallinfo` que ya se carga: navegar no le pide nada más a MPD.
+
+### Reproduciendo
+
+A la izquierda, un disco de 45 que gira con la **portada** como etiqueta, recortada al centro si no es
+cuadrada. A la derecha, título, artista, álbum, lámparas para lo que avanzó la canción y para el
+volumen, el estado si no está sonando y «A continuación». Si no entra todo, primero se va el álbum y
+después «A continuación».
+
+- El disco gira por reloj, así que va a 45 rpm igual a 50 que a 60 Hz. Se queda quieto en pausa y con
+  `effects = "apagado"`.
+- La portada es la de su carpeta (`cover.jpg`, `cover.png` o `cover.webp`, lo que busca el `albumart`
+  de MPD) o, si no, la embebida en el archivo (`readpicture`). Se pide una vez por canción, en bloques
+  de 1 MiB (`binarylimit`), y se ignora si pesa más de 8 MB.
+- «A continuación» es la canción siguiente de la fila, y se pide solo cuando la fila cambia.
+
+### Leyenda
+
+Abajo de la biblioteca y de «Reproduciendo», qué hace cada control ahí, dibujado como los del
+gabinete: la palanca y cada botón como una tapa redonda con su número, el mismo de
+[06](06-arcade-controls.md). Un botón sin número es una acción que la botonera no tiene. Lo que no
+entra se deja afuera; en la biblioteca, a la derecha va la página.
+
+### Al prender y sin nadie
+
+Al arrancar, la marquesina se enciende en un segundo y sus lámparas se prenden de a una. Cualquier
+botón lo saltea, y con `effects = "apagado"` arranca prendida.
+
+Si nadie toca nada durante 5 minutos, con música pasa sola a «Reproduciendo». Sin música entra en modo
+atracción, con las lámparas corriendo y la marquesina que invita a elegir una canción. En los dos
+casos el primer botón vuelve a la pantalla de antes y no hace nada más. «Probar controles»,
+«Configurar botones», el emparejamiento Bluetooth, la carta de ajuste y la instalación no se dejan
+solos.
+
+### Menú
+
+El botón 3 o F10. Es lo de cualquiera: la fila, buscar, el volumen y lo que la botonera no tenga, como
+la pausa. Desde el pendrive también está Ajustes.
+
+- **La fila**: lo que suena y lo que espera, con cuánto falta para cada una.
 - **Buscar**: con la palanca sobre un teclado en pantalla, o con uno enchufado.
-- **Ajustes** (mantener Menú tres segundos, o la llave del dueño): salida de audio, música, tema,
-  idioma, uso, botones, tipo de pantalla, información, instalar en disco y apagar. Se le puede poner un código.
-- **Uso**: Casa, libre; o Local, con fichas: cuántas canciones da cada ficha, qué pueden hacer los invitados, el
-  tope de la fila, qué suena cuando se termina, el nombre de la marquesina y el sonido al prender.
-- **Música**: cuánto ocupa y borrar artistas o álbumes, manteniendo Elegir.
-- **Instalar en disco**, **Tipo de pantalla** y **Acceso por red**: ver [04](04-installer.md),
-  [05](05-display-crt-15khz.md) y [11](11-troubleshooting.md).
-- **Salida de audio**: elegir entre las salidas de PipeWire (analógica, HDMI, USB, Bluetooth) y
-  emparejar un parlante Bluetooth.
-- **Información**: el acceso por red y sus claves, drivers de audio y video, resolución, modo de pantalla, equipo, IP y kernel.
-- **Probar controles**: muestra qué manda cada tecla o botón (el nombre o el índice que va en
-  `[keys]`/`[buttons]`, ver [06](06-arcade-controls.md)) y qué acción le toca. Se sale con Atrás dos
-  veces seguidas o a los 15 s sin tocar nada.
+
+### Ajustes
+
+Lo del dueño. Se abre manteniendo Menú tres segundos o con la llave del dueño, y se le puede poner un
+código.
+
+- **Salida de audio**: elegir entre las de PipeWire (analógica, HDMI, USB, Bluetooth) y emparejar un
+  parlante Bluetooth.
+- **Música**: cuánto ocupa, cuánto lugar queda, y borrar artistas o álbumes manteniendo Elegir.
+- **Tema** e **Idioma**.
+- **Uso**: Casa, libre; o Local, con fichas. Ahí se elige cuántas canciones da cada ficha, qué pueden
+  hacer los invitados, el tope de la fila, qué suena cuando se termina, el nombre de la marquesina y
+  el sonido al prender.
+- **Configurar botones** y **Probar controles**, que muestra qué manda cada tecla o botón y qué acción
+  le toca. Se sale con Atrás dos veces seguidas o a los 15 segundos sin tocar nada. Los nombres e
+  índices son los que van en `[keys]` y `[buttons]` ([06](06-arcade-controls.md)).
+- **Tipo de pantalla**: ver [05](05-display-crt-15khz.md).
+- **Información**: el acceso por red y sus claves ([11](11-troubleshooting.md)), los drivers de audio
+  y video, la resolución, el modo de pantalla, el equipo, la IP y el kernel.
+- **Instalar en disco**, desde el pendrive: ver [04](04-installer.md).
+- **Apagar**.
 
 ## Idioma
 

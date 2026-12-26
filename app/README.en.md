@@ -7,28 +7,11 @@ Full-screen interface built with **pygame (SDL2)** that controls **MPD**. The im
 
 ## Structure
 
-```
-rocola/
-  __main__.py   entry point (python3 -m rocola)
-  app.py        main loop, scene handling
-  mpdclient.py  socket-based MPD client (no external deps; cover art too)
-  input.py      keyboard + joystick → actions
-  ui.py         scenes: library, now-playing, menu
-  library.py    library views by artist and album (no pygame)
-  theme.py      themes v2: colors, fonts, pieces, effects and per-display variants
-  effects.py    effects level, lowered by itself on a slow PC
-  skin.py       draws marquee, cards, cursor, lamps, record and panel from the theme
-  config.py     settings (MPD host, resolution, theme…)
-  audio.py      PipeWire outputs (pactl)
-  bt.py         Bluetooth pairing (bluetoothctl)
-  sysinfo.py    data for the info screen
-  i18n.py       the on-screen texts in Spanish and English
-  themecheck.py python -m rocola.theme check: contrast, accented letters and files of a theme
-tests/          pytest (fake MPD, dummy SDL)
-assets/
-  fonts/
-  themes/ambar/theme.toml
-```
+`rocola/` is the package (`python3 -m rocola`), with its modules one by one in
+[docs/07](../docs/07-rocola-app.en.md#modules-approcola). `assets/themes/` holds the four themes,
+explained in [docs/09](../docs/09-branding-theming.en.md), and `assets/fonts/` the fonts. `tests/` are
+the pytest tests, with a fake MPD and no display or audio, and `tools/` is what builds the sounds and
+the pictures of the themes.
 
 ## Running in development
 
@@ -46,7 +29,7 @@ From the repo root, the equivalents are `make app-deps`, `make app-test`, `make 
 
 Settings via environment variables (see `config.py`): `ROCOLA_MPD_HOST`, `ROCOLA_MPD_PORT`,
 `ROCOLA_RES` (e.g. `640x480` to simulate a CRT), `ROCOLA_THEME`, `ROCOLA_WINDOWED=1`, and
-`ROCOLA_LANG=en` or `es` for the language (otherwise the one saved from the menu, or the locale's;
+`ROCOLA_LANG=en` or `es` for the language (otherwise the one saved in Settings, or the locale's;
 see `i18n.py`).
 
 See also [../docs/07-rocola-app.en.md](../docs/07-rocola-app.en.md).

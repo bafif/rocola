@@ -48,64 +48,105 @@ pygame function has to be tested on the ISO.
 | `setup.py` | install to disk, type of screen with its test card, access keys |
 | `system.py` | what the app asks root and what root answers, through files in `/run` |
 | `importer.py` | the copy of the music on a stick |
+| `music.py` | how much room the music takes, how much is left, and deleting it |
 | `jukebox.py`, `settings.py` | coins, queue and saved settings |
 | `sysinfo.py` | data for the information screen (drivers, resolution, IP) |
 | `i18n.py` | the on-screen texts in Spanish and English, and which language to show |
 
 ## Scenes (UI)
 
-- **Library**: by artist and album. At the top, “All songs” and the artists (by name; tracks without
-  an artist tag go at the end, under “(no artist)”), with how many songs each one has. An artist
-  shows “All by …” and their albums, oldest to newest according to the `Date` tag; if they have a
-  single album, that album opens directly. An album lists its tracks by disc and track number.
-  Grouping is by `AlbumArtist` if present (so a compilation stays together) and otherwise by
-  `Artist`. With a single artist (or none with tags) you get the flat song list. It shows as cards
-  in two columns, a page at a time (10 on a flat screen, 8 on a tube monitor, 6 at 15 kHz and on a
-  TV), each with its code (A1, A2…), under the marquee, which says where you are. Artists and albums
-  are index cards, with how many songs they hold; songs are cards with the title and the artist. ↑/↓
-  move one at a time, ←/→ a whole page (from the last one back to the first); Back goes up one level
-  and, from the top, goes to “Now playing”. When the library reloads (USB stick, “Look for new songs”)
-  you return to the same spot. Selecting a song → if nothing is playing (or it's paused) it plays
-  it; if something else is already playing, it's added to the end of the queue. Everything comes
-  from the `listallinfo` that's already loaded: browsing doesn't ask MPD for anything else.
-- **Now playing**: on the left, a 45 that turns (by the clock: 45 rpm at 50 and at 60 Hz alike;
-  still when paused and with `effects = "apagado"`) with the **cover art** as its label, cropped to
-  the middle if it is not square; on the right, title, artist, album, lamps for how far the song has
-  gone (with the time) and for the volume, the state when it is not playing, and “Up next” (the next
-  song in the queue, asked for only when the queue changes). When it does not all fit, the album
-  goes first and then “Up next”. The cover is the one in its folder (`cover.jpg`, `cover.png` or
-  `cover.webp`, which is what MPD's `albumart` looks for) or, if not, the one embedded in the file
-  (`readpicture`). It's requested once per song, in 1 MiB chunks (`binarylimit`), and ignored if
-  it's larger than 8 MB. Long text gets cut off with “…”.
-- **Legend**: at the bottom of the library and of “Now playing”, what each control does there, drawn
-  like the cabinet's: the stick (↑↓, ←→) and each button as a round cap with its number, the same as
-  in [06](06-arcade-controls.en.md) and “Test controls” (no number when no button does that action).
-  What does not fit is left out; in the library, the page goes at the right.
-- **At start and with nobody around**: on starting, the marquee lights up over a second and its
-  lamps come on one after the other (any button skips it; with `effects = "apagado"` it starts lit).
-  If nobody touches anything for 5 minutes: with music, it goes to “Now playing” by itself; without
-  music, it enters the attraction mode, with the lamps running and the marquee inviting to pick a
-  song. Either way, the first button goes back to the screen from before and does nothing else.
-  “Test controls” and Bluetooth pairing are never left by themselves.
-- **Menu** (button 3 or F10): what is for everybody. See the queue, search, the volume and whatever the board has no
-  button for; from the USB stick, Settings too. The menus are
-  the theme in its sober version: plain background, the text font, no artwork and no effects.
-- **The queue**: what plays and what waits, with how long each one has to go. Choosing a song adds it and says after
-  how many it plays; one that already waits does not go in twice.
+The screens for choosing and listening wear the whole theme. The menus are the same theme in its sober
+version: plain background, the text font, no artwork and no effects.
+
+### Library
+
+The music by artist and album, as cards in two columns: 10 to a page on a flat screen, 8 on a tube
+monitor, 6 at 15 kHz and on a TV. Each card has its code (A1, A2…) and the marquee, at the top, says
+where you are. “All songs” goes first and then the artists, with how many songs each one has.
+
+- **An artist** shows “All by …” and their albums, oldest to newest according to the `Date` tag. With
+  a single one, that album opens directly. Grouping is by `AlbumArtist` if present, so a compilation
+  stays together, and otherwise by `Artist`.
+- **An album** lists its tracks by disc and track number. The first two cards are “Play it all” and
+  “Shuffle”; the cursor starts on the first song. “All by …” has the same two cards.
+- **What has no tags** takes the artist, the album and the title from its folders and the name of the
+  file ([08](08-music-management.en.md)). What has no artist even then goes at the end, under “(no
+  artist)”. With a single artist you get the flat list of songs.
+
+The controls:
+
+- ↑/↓: one card at a time; held, faster and faster.
+- ←/→: a whole page. Held, it jumps by letter where the names are in order and by page elsewhere.
+- Choose: opens the card or asks for the song. If nothing is playing, or it is paused, the song
+  starts; if another one is playing, it waits its turn and the screen says after how many it plays.
+  One that already waits does not go in twice. With no music loaded, it opens the speaker test.
+- Back: goes up one level and, from the top, to “Now playing”.
+
+When the library reloads (a USB stick, “Look for new songs”) you return to the same spot. Everything
+comes from the `listallinfo` that is already loaded: browsing doesn't ask MPD for anything else.
+
+### Now playing
+
+On the left, a 45 that turns with the **cover art** as its label, cropped to the middle if it is not
+square. On the right, title, artist, album, lamps for how far the song has gone and for the volume,
+the state when it is not playing, and “Up next”. When it does not all fit, the album goes first and
+then “Up next”.
+
+- The record turns by the clock, so it does 45 rpm at 50 and at 60 Hz alike. It stays still when
+  paused and with `effects = "apagado"`.
+- The cover is the one in its folder (`cover.jpg`, `cover.png` or `cover.webp`, which is what MPD's
+  `albumart` looks for) or, if not, the one embedded in the file (`readpicture`). It is requested once
+  per song, in 1 MiB chunks (`binarylimit`), and ignored if it is larger than 8 MB.
+- “Up next” is the next song in the queue, asked for only when the queue changes.
+
+### Legend
+
+At the bottom of the library and of “Now playing”, what each control does there, drawn like the
+cabinet's: the stick, and each button as a round cap with its number, the same as in
+[06](06-arcade-controls.en.md). A button without a number is an action the board does not have. What
+does not fit is left out; in the library, the page goes at the right.
+
+### At start and with nobody around
+
+On starting, the marquee lights up over a second and its lamps come on one after the other. Any button
+skips it, and with `effects = "apagado"` it starts lit.
+
+If nobody touches anything for 5 minutes, with music it goes to “Now playing” by itself. Without music
+it enters the attraction mode, with the lamps running and the marquee inviting to pick a song. Either
+way, the first button goes back to the screen from before and does nothing else. “Test controls”,
+“Set up the buttons”, Bluetooth pairing, the test card and the installation are never left by
+themselves.
+
+### Menu
+
+Button 3 or F10. It is what is for everybody: the queue, search, the volume and whatever the board has
+no button for, like pause. From the USB stick, Settings is there too.
+
+- **The queue**: what plays and what waits, with how long each one has to go.
 - **Search**: with the stick on an on-screen keyboard, or with a real one.
-- **Settings** (hold Menu for three seconds, or the owner's key switch): audio output, music, theme,
-  language, use, buttons, type of screen, information, install to disk and turn off. It can have a code.
-- **Use**: Home, free; or Venue, with coins: how many songs each coin gives, what guests can do, the limit of the
-  queue, what plays when it ends, the name on the marquee and the sound when it turns on.
-- **Music**: how much room it takes, and deleting artists or albums by holding Choose.
-- **Install to disk**, **Type of screen** and **Network access**: see [04](04-installer.en.md),
-  [05](05-display-crt-15khz.en.md) and [11](11-troubleshooting.en.md).
-- **Audio output**: choose among the PipeWire outputs (analog, HDMI, USB, Bluetooth) and pair a
-  Bluetooth speaker.
-- **Information**: network access and its keys, audio and video drivers, resolution, display mode, machine, IP and kernel.
-- **Test controls**: shows what each key or button sends (the name or index that goes in
-  `[keys]`/`[buttons]`, see [06](06-arcade-controls.en.md)) and which action it maps to. Exit by
-  pressing Back twice in a row or after 15 s without touching anything.
+
+### Settings
+
+What is for the owner. It opens by holding Menu for three seconds or with the owner's key switch, and
+it can have a code.
+
+- **Audio output**: choose among the PipeWire ones (analog, HDMI, USB, Bluetooth) and pair a Bluetooth
+  speaker.
+- **Music**: how much room it takes, how much is left, and deleting artists or albums by holding
+  Choose.
+- **Theme** and **Language**.
+- **Use**: Home, free; or Venue, with coins. There you choose how many songs each coin gives, what
+  guests can do, the limit of the queue, what plays when it ends, the name on the marquee and the
+  sound when it turns on.
+- **Set up the buttons** and **Test controls**, which shows what each key or button sends and which
+  action it maps to. Exit by pressing Back twice in a row or after 15 seconds without touching
+  anything. The names and indexes are the ones that go in `[keys]` and `[buttons]`
+  ([06](06-arcade-controls.en.md)).
+- **Type of screen**: see [05](05-display-crt-15khz.en.md).
+- **Information**: network access and its keys ([11](11-troubleshooting.en.md)), the audio and video
+  drivers, the resolution, the display mode, the machine, the IP and the kernel.
+- **Install to disk**, from the USB stick: see [04](04-installer.en.md).
+- **Turn off**.
 
 ## Language
 
