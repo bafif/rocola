@@ -2,11 +2,9 @@
 
 *[English](13-rufus-windows.en.md) · Español*
 
-[Rufus](https://rufus.ie) es la forma más común de grabar el `.iso` a un pendrive en Windows. La
-imagen de la rocola es una ISO 9660 híbrida (isohybrid): ya trae MBR protectivo y GPT, `grub2-mbr`
-para BIOS, la partición EFI (`/efi.img`) para UEFI x64 y El Torito con *boot-info-table*. El medio
-booteable entero está dentro del archivo, así que alcanza con **grabarlo en modo DD**: en ese modo las
-demás opciones se deshabilitan o se ignoran.
+En Windows, lo más corto es el [programa de la rocola](15-programa-pc.md), que baja la imagen, la comprueba y la graba.
+Esto es para quien prefiere [Rufus](https://rufus.ie). Los pasos de balenaEtcher, Ventoy y `dd`, y cómo comprobar que la
+descarga llegó entera, están en [10 · Grabar el pendrive](10-flashing-usb.md).
 
 ## Los pasos
 
@@ -16,68 +14,31 @@ demás opciones se deshabilitan o se ignoran.
 4. Aparece *ISOHybrid image detected*. Elegí **«Escribir en modo Imagen DD» (Write in DD Image mode)**.
 5. Confirmá el borrado y esperá a que termine.
 
-En modo DD, Rufus copia la imagen byte a byte, igual que `dd if=…iso of=/dev/sdX`. No hace falta
-elegir MBR o GPT, sistema de archivos, cluster, formato ni «fixes»: Rufus no arma nada, solo copia.
+## Por qué en modo DD
 
-## ¿Por qué modo DD y no modo ISO?
+La imagen ya trae todo lo que hace falta para arrancar por BIOS y por UEFI x64, y el modo DD la copia byte a byte. En modo
+ISO, Rufus arma su propia partición y le instala su propio gestor de arranque. Con una imagen hecha con GRUB, como esta,
+el pendrive puede no arrancar.
 
-Rufus solo ofrece esta elección con imágenes híbridas:
+Si Rufus no ofrece el modo DD, usá balenaEtcher, que siempre graba así.
 
-- **Modo DD**: copia la imagen byte a byte y deja el MBR, la GPT, la partición EFI y el GRUB
-  embebido exactamente como se construyeron. Es lo que necesita esta imagen.
-- **Modo ISO**: Rufus descarta la estructura del ISO, crea su propia partición FAT, copia los
-  archivos y les instala su propio gestor de arranque. Con imágenes basadas en GRUB, como esta
-  (hecha con `grub-mkrescue`), el arranque puede no quedar bien y fallar.
+## Qué hace cada opción
 
-Para la rocola, entonces, siempre modo DD.
+En modo DD quedan deshabilitadas o Rufus las ignora: no hay que tocar ninguna.
 
-## Qué significa cada opción (y por qué no la tocás en modo DD)
+| Opción de Rufus | Qué hace |
+|-----------------|----------|
+| **Partition scheme: MBR / GPT** | la tabla de particiones que arma Rufus; con DD queda la de la imagen |
+| **Target system: BIOS / UEFI** | para qué arranque prepara el pendrive; la imagen sirve para los dos |
+| **Add fixes for old BIOSes** | suma una partición chica para BIOS que se niegan a arrancar de USB; la imagen trae su propio arranque |
+| **Enable UEFI media validation** | agrega un programa que revisa los archivos en cada arranque |
+| **File system / Cluster size** | el formato de la partición que crea Rufus |
+| **Quick format** | si revisa o no los bloques dañados al formatear |
 
-Todas están en la ventana de Rufus (algunas en *Show advanced drive/format properties*). En modo DD
-quedan deshabilitadas o se ignoran; solo importarían si grabaras en modo ISO.
+## Secure Boot
 
-| Opción de Rufus | Qué hace | En modo DD |
-|-----------------|----------|------------|
-| **Partition scheme: MBR / GPT** | Tabla de particiones que arma Rufus (MBR = BIOS viejo; GPT = UEFI puro). | Ignorada: se usa la del ISO (MBR protectivo + GPT). |
-| **Target system: BIOS / UEFI** | Para qué firmware prepara el arranque Rufus. | Ignorada: la imagen ya arranca por BIOS **y** UEFI x64. |
-| **Add fixes for old BIOSes (extra partition, align, etc.)** | Tweak de Rufus que agrega una partición chica y alinea, para BIOS que se niegan a bootear de USB. | Ignorada. La imagen trae su propio arranque BIOS (`grub2-mbr` + boot-info-table); el casillero es algo que Rufus agrega solo en modo ISO. |
-| **Enable UEFI media validation** | (Rufus 4.5+) Inserta un validador que al **arrancar** recalcula un MD5 de los archivos para detectar corrupción/alteración del pendrive. Modifica el medio → **solo modo ISO**. | No aplica. (Para verificar la descarga, usá el `SHA256SUMS.txt`, ver abajo.) |
-| **File system / Cluster size** | Qué FAT/NTFS y tamaño de cluster usa la partición que crea Rufus. | Ignorado: el contenido lo define el ISO. |
-| **Quick format** | Formato rápido (solo metadata) vs completo (chequea bloques dañados, lento). | Irrelevante. |
+En una PC con UEFI hay que **desactivar Secure Boot** en su configuración antes de arrancar. Es una protección que solo
+deja correr cargadores firmados, y el de la imagen, `EFI/BOOT/BOOTX64.EFI`, no lo está. Por BIOS no hace falta. UEFI de 32
+bits queda afuera del proyecto (ver [ARCHITECTURE.md](../ARCHITECTURE.md)).
 
-## UEFI y Secure Boot
-
-En una PC con UEFI hay que **desactivar Secure Boot** en el firmware antes de arrancar: el
-`EFI/BOOT/BOOTX64.EFI` de la imagen es de `grub-efi-amd64` y no está firmado, así que con Secure
-Boot activo el arranque UEFI se bloquea. Por BIOS (Legacy) esto no aplica.
-
-El cargador UEFI x64 carga un kernel i386; UEFI de 32 bits queda fuera del proyecto (ver
-[ARCHITECTURE.md](../ARCHITECTURE.md)).
-
-## Verificar la descarga
-
-Antes de grabar conviene confirmar que el `.iso` se bajó completo y sin corrupción, comparando con
-el `SHA256SUMS.txt` del Release:
-
-```powershell
-# PowerShell
-Get-FileHash rocola-i386-<versión>.iso -Algorithm SHA256
-```
-
-El valor debe coincidir con el de `SHA256SUMS.txt`.
-
-## Si Rufus no te ofrece el modo DD
-
-Es raro con esta imagen, pero si solo te deja modo ISO (o el arranque falla), usá una herramienta
-que siempre escribe en crudo:
-
-- **balenaEtcher** (multiplataforma): *Flash from file*, el `.iso`, el pendrive y *Flash*. Siempre
-  graba en crudo.
-- **Ventoy**: instalalo una vez en el pendrive y copiá el `.iso` a su partición (ver
-  [10 · Grabar el pendrive](10-flashing-usb.md)).
-- En Linux/macOS: `dd if=rocola-i386-<versión>.iso of=/dev/sdX bs=4M status=progress conv=fsync`.
-
----
-
-Ver también: [10 · Grabar el pendrive](10-flashing-usb.md) ·
-[11 · Resolución de problemas](11-troubleshooting.md).
+Siguiente: [14 · Audio](14-audio.md).

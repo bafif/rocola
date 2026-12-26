@@ -26,9 +26,8 @@ for music on the same stick. What follows is for doing it with another tool.
 Download the `.iso` from the Release and use one of these:
 
 - **Rufus**: *Device* = your USB drive → *SELECT* the `.iso` → *START*. If it asks for the mode,
-  choose **"Write in DD Image mode"** (the ISO is hybrid; DD mode preserves the MBR/El Torito).
-  What MBR/GPT, "fixes for old BIOSes", "UEFI media validation", etc. mean, and why you don't need to
-  touch them in DD mode: [13 · Flashing with Rufus](13-rufus-windows.en.md).
+  choose **"Write in DD Image mode"**. The other options do not have to be touched; what each one is, is in
+  [13 · Writing with Rufus](13-rufus-windows.en.md).
 - **Ventoy**: install Ventoy on the drive **just once** (`Ventoy2Disk.exe`) and then **copy**
   the `.iso` to the Ventoy partition. To update, you replace the file; no reformatting.
 - **balenaEtcher**: *Flash from file* → the `.iso` → pick the USB drive → *Flash*.
