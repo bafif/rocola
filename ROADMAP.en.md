@@ -6,12 +6,28 @@ Rocola is in beta. This is the order of what follows, and why. What is already o
 [notes of each version](https://github.com/bafif/rocola/releases), and what has been tested, in
 [Verification](docs/12-verificacion.en.md).
 
-## 0.2.0
+## The next version
 
-The version that no longer needs a console. A program for Windows and Linux prepares the stick with the
-music on it, and everything else is done from the jukebox's screen: installing it, updating it, setting
-the buttons up by pressing them and choosing the type of screen. It also brings the queue, the search and
-coins for a venue.
+A small one, with things that make it better to use and need not wait for the test on a real PC.
+
+In the jukebox:
+
+- [ ] Everything with a stick and a single button, from the first time it is plugged in and when
+      installing too.
+- [ ] Coins that always count, even when the jukebox is idle.
+- [ ] More button boards. The ones that act as a keyboard should also be able to write in “Search”, and
+      the hints should always show the cabinet's button.
+- [ ] Large libraries. Copying whole collections over an old USB port, comparing the music with the room
+      on the disk before installing, and a better idea of how long is left.
+- [ ] The audio engine, watched: it should come back by itself if it stops, and the screen should say so.
+
+In the program for the PC:
+
+- [x] Looking after the music and the ISO that are on the very stick about to be written.
+- [ ] Saying before writing how many songs fit on the chosen stick, and reading the music back at the end.
+- [ ] Telling external disks apart better, and those over 2 TB.
+- [ ] Being able to cancel at any time, also while the jukebox downloads.
+- [ ] Access keys from several computers on the same stick.
 
 ## 1.0: tested on a real PC
 
@@ -24,29 +40,10 @@ Almost everything so far was tested on a simulated PC. 1.0 comes out when an old
 - [ ] updates and keeps the music, the theme and the keys;
 - [ ] turns off with its button.
 
-The Windows program is waiting for its test there too, writing a real stick.
+The program lacks the same on Windows: writing a real stick.
 
 **You can help.** If you try it, tell in [Issues](https://github.com/bafif/rocola/issues) which PC it is,
 which video card it has and what you saw. What worked is as useful as what did not.
-
-## Better to use
-
-These go into the versions that follow, without waiting for that test.
-
-In the jukebox:
-
-- [ ] More button boards. The ones that act as a keyboard should also be able to write in “Search”, and
-      the hints should always show the cabinet's button.
-- [ ] Large libraries. Copying whole collections over an old USB port, comparing the music with the room
-      on the disk before installing, and a better idea of how long is left.
-- [ ] The audio engine, watched: it should come back by itself if it stops, and the screen should say so.
-
-In the program for the PC:
-
-- [ ] Saying before writing how many songs fit on the chosen stick, and reading the music back at the end.
-- [ ] Telling external disks apart better, and those over 2 TB.
-- [ ] Being able to cancel at any time, also while the jukebox downloads.
-- [ ] Access keys from several computers on the same stick.
 
 ## 15 kHz tubes and arcade controls
 
