@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pygame
 import pytest
+from stubs import AppParts
 
 from rocola import ui
 from rocola.config import Config
@@ -12,24 +13,12 @@ from rocola.skin import Skin
 from rocola.theme import Theme
 
 
-class FakeApp:
-    motion_only = False
-    song_started = None
-    booted_at = None
-    attract = False
-    BOOT_S = 1.0
-
+class FakeApp(AppParts):
     def __init__(self, level="completo"):
         self.theme = Theme.load(Config().theme_dir)  # Ámbar: two tubes, 7 bubbles each
         self.skin = Skin(self.theme)
         self.effects = EffectsGovernor(level)
         self.state = {"song": {}, "status": {}, "cover": None}
-
-    def marquee_title(self):
-        return "ROCOLA"
-
-    def button_label(self, action):
-        return ""
 
 
 @pytest.fixture

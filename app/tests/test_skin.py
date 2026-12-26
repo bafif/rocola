@@ -6,8 +6,8 @@ from pathlib import Path
 import pygame
 import pytest
 
+from rocola import panels, ui
 from rocola import skin as rskin
-from rocola import ui
 from rocola.skin import Record, Skin, progress, ring
 from rocola.theme import Theme
 
@@ -128,11 +128,12 @@ def test_record_turns_by_the_clock(screen, tmp_path):
 
 def test_scenes_never_name_a_color():
     """The scenes say what goes on screen; only the skin and the theme know how it looks."""
-    tree = ast.parse(Path(ui.__file__).read_text(encoding="utf-8"))
     bad = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and node.attr in ("color", "theme", "fill", "font"):
-            bad.append(f"ui.py:{node.lineno} .{node.attr}")
+    for module in (ui, panels):
+        path = Path(module.__file__)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Attribute) and node.attr in ("color", "theme", "fill", "font"):
+                bad.append(f"{path.name}:{node.lineno} .{node.attr}")
     assert not bad
 
 

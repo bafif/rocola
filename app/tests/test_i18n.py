@@ -11,8 +11,11 @@ from pathlib import Path
 import pytest
 
 from rocola import app as rapp
-from rocola import i18n, library, ui
+from rocola import i18n, library, panels, ui
 from rocola import input as actions
+from rocola.config import Config
+from rocola.settings import Settings
+from rocola.theme import Theme
 
 PACKAGE = Path(rapp.__file__).resolve().parent
 REPO = PACKAGE.parent.parent
@@ -64,8 +67,11 @@ def test_every_key_the_code_asks_for_exists():
                 for key in _constants(call.args[0]):
                     if key not in i18n.CATALOG:
                         missing.append(f"{path.name}:{call.lineno} {key}")
-    # The keys built at run time: the menu options and MPD's states.
-    missing += [f"menu.{o}" for o in ui.MenuScene.OPTIONS if f"menu.{o}" not in i18n.CATALOG]
+    # The keys built at run time.
+    built = [f"wizard.{k}{s}" for k in ("", "short.") for s in panels.WizardScene.STEPS]
+    built += [f"library.{kind}" for kind in library.ACTIONS] + list(ui.WELCOME)
+    built += [f"use.after_{v}" for v in Settings.CHOICES["after_queue"]]
+    missing += [k for k in built if k not in i18n.CATALOG]
     missing += [k for k in ui._STATES.values() if k not in i18n.CATALOG]
     assert not missing
 
@@ -80,7 +86,11 @@ SCREEN_TEXT_ARG = {
     "panel_header": 2,
     "_draw_message": 1,
     "_draw_list": 1,
-    "_hint": 1,
+    "sign": 2,
+    "notice": 1,
+    "volume_sign": 1,
+    "notify": 0,
+    "wrap": 0,
 }
 
 
@@ -216,18 +226,20 @@ SONGS = [
 
 def menu_app():
     app = rapp.RocolaApp.__new__(rapp.RocolaApp)  # no SDL, no MPD
-    app.theme = None
+    app.theme = Theme.load(Config().theme_dir)
     lib = ui.LibraryScene(app)
     lib.songs = SONGS
     lib.stack = library.reopen(SONGS, lib.stack)
     lib.stack.append(library.open_row(lib.view.rows[0]))  # inside "Todas las canciones"
     app.scenes = {"library": lib}
-    return app, lib, ui.MenuScene(app)
+    app.settings = Settings()
+    return app, lib, panels.OwnerScene(app)
 
 
 def test_the_menu_switches_and_saves_the_language():
     app, lib, menu = menu_app()
-    menu.index = menu.options.index("language")
+    menu.on_enter()
+    menu.index = [key for key, *_ in menu.items].index("language")
     menu.handle(actions.SELECT)
 
     assert i18n.language() == "en"
@@ -235,7 +247,7 @@ def test_the_menu_switches_and_saves_the_language():
     assert lib.stack[0].rows[0].label == "All songs"
     assert lib.view.title == "All songs"  # still inside the same folder
     assert lib.stack[0].rows[-1].label == "(no artist)"
-    assert menu.options[menu.index] == "language"
+    assert menu.current() == "language"
 
     menu.handle(actions.SELECT)
     assert i18n.language() == "es" and i18n.saved() == "es"
@@ -243,8 +255,6 @@ def test_the_menu_switches_and_saves_the_language():
 
 
 def test_theme_title_per_language(tmp_path):
-    from rocola.theme import Theme
-
     write(tmp_path / "theme.toml", '[branding]\ntitle = { es = "MI ROCOLA", en = "MY JUKEBOX" }\n')
     theme = Theme.load(tmp_path)
     assert theme.title_for("es") == "MI ROCOLA"

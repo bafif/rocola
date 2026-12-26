@@ -115,7 +115,7 @@ def test_all_files_skips_directories(fake_mpd):
 def test_play_uri_escapes_quotes(fake_mpd):
     client, srv = connect(fake_mpd)
     client.play_uri('rock/"live".mp3')
-    assert srv.commands[0] == 'addid "rock/\\"live\\".mp3"'
+    assert srv.commands[1] == 'addid "rock/\\"live\\".mp3"'
 
 
 @pytest.mark.parametrize("state", ["stop", "pause"])
@@ -126,13 +126,28 @@ def test_play_uri_starts_the_new_song_when_not_playing(fake_mpd, state):
         fake_mpd, {'addid "b.mp3"': ["Id: 7"], "status": [f"state: {state}", "song: 0"]}
     )
     client.play_uri("b.mp3")
-    assert srv.commands == ['addid "b.mp3"', "status", "playid 7"]
+    assert srv.commands == ["status", 'addid "b.mp3"', "playid 7"]
 
 
 def test_play_uri_only_queues_while_another_song_plays(fake_mpd):
     client, srv = connect(fake_mpd, {'addid "b.mp3"': ["Id: 7"], "status": ["state: play"]})
     client.play_uri("b.mp3")
-    assert srv.commands == ['addid "b.mp3"', "status"]
+    assert srv.commands == ["status", 'addid "b.mp3"']
+
+
+@pytest.mark.parametrize(("state", "resume"), [("stop", "play"), ("pause", "pause 0")])
+def test_play_uri_never_jumps_the_songs_that_were_waiting(fake_mpd, state, resume):
+    status = [f"state: {state}", "song: 0", "nextsong: 1"]
+    client, srv = connect(fake_mpd, {'addid "b.mp3"': ["Id: 7"], "status": status})
+    client.play_uri("b.mp3")
+    assert srv.commands == ["status", 'addid "b.mp3"', resume]
+
+
+def test_play_uris_leaves_out_what_mpd_does_not_take(fake_mpd):
+    replies = {'addid "a.mp3"': "ACK [50@0] {addid} No such directory", 'addid "b.mp3"': ["Id: 8"]}
+    client, srv = connect(fake_mpd, {**replies, "status": ["state: stop"]})
+    assert client.play_uris(["a.mp3", "b.mp3"]) == 1
+    assert srv.commands[-1] == "playid 8"
 
 
 def test_esc():

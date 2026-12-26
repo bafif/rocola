@@ -8,7 +8,7 @@ import time
 import pygame
 
 from rocola import app as rapp
-from rocola import config, ui
+from rocola import config, panels
 
 
 def test_a_resting_jukebox_draws_almost_nothing(monkeypatch, tmp_path):
@@ -24,8 +24,8 @@ def test_a_resting_jukebox_draws_almost_nothing(monkeypatch, tmp_path):
     monkeypatch.setattr(rapp.RocolaApp, "HEARTBEAT_S", 0.2)
 
     draws = []
-    real = ui.MenuScene.draw
-    monkeypatch.setattr(ui.MenuScene, "draw", lambda self, s: draws.append(1) or real(self, s))
+    real = panels.MenuScene.draw
+    monkeypatch.setattr(panels.MenuScene, "draw", lambda self, s: draws.append(1) or real(self, s))
     app = rapp.RocolaApp()
     start = app.set_scene
     monkeypatch.setattr(app, "set_scene", lambda name: start("menu"))

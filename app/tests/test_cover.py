@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pygame
 import pytest
+from stubs import AppParts
 
 from rocola import ui
 from rocola.app import RocolaApp
@@ -130,13 +131,7 @@ def test_cover_is_fetched_once_per_song(polled_app):
     assert app.state["cover"] is None
 
 
-class FakeApp:
-    motion_only = False
-    song_started = None
-    booted_at = None
-    attract = False
-    BOOT_S = 1.0
-
+class FakeApp(AppParts):
     def __init__(self, theme, state):
         from rocola.effects import EffectsGovernor
         from rocola.skin import Skin
@@ -145,12 +140,6 @@ class FakeApp:
         self.skin = Skin(theme)
         self.state = state
         self.effects = EffectsGovernor()
-
-    def marquee_title(self):
-        return "ROCOLA"
-
-    def button_label(self, action):
-        return ""
 
 
 @pytest.fixture

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """fake-mpd.py — a pretend MPD with a sample library, for the captures of theme-shots.sh.
 
-Answers what the jukebox asks at start (status, currentsong, stats, listallinfo, the next song
-in the queue and the cover) with made-up artists and songs (with accents and eñes, to see them
+Answers what the jukebox asks at start (status, currentsong, stats, listallinfo, the queue and
+the cover) with made-up artists and songs (with accents and eñes, to see them
 in the theme's fonts) and a cover drawn here, and nothing else: it plays nothing. Writes the
 port it listens on to <portfile> and quits after 30 seconds with no one connecting.
 
@@ -97,6 +97,11 @@ def answers(songs: list[dict[str, str]]) -> dict[str, list[str]]:
         "status": status,
         "currentsong": lines(songs[0]),
         "stats": [f"songs: {len(songs)}", "db_update: 1762819200"],
+        "playlistinfo": [
+            line
+            for i, song in enumerate(songs[::4][:9])
+            for line in [*lines(song), "duration: 180", f"Pos: {i}", f"Id: {i + 1}"]
+        ],
         "listallinfo": [line for song in songs for line in lines(song)],
     }
 
@@ -115,8 +120,8 @@ def serve(conn: socket.socket, replies: dict[str, list[str]], songs, art: bytes)
             elif name == "readpicture":
                 f.write(b"ACK [50@0] {readpicture} No file exists\n")
             else:
-                if name == "playlistinfo" and args.isdigit() and int(args) < len(songs):
-                    body = lines(songs[int(args)])
+                if name == "playlistinfo" and args.isdigit() and int(args) < len(songs[::4]):
+                    body = lines(songs[::4][int(args)])
                 else:
                     body = replies.get(name, [])
                 for line in body:

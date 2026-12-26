@@ -46,7 +46,7 @@ shot() { # <display> <res> <scene> <mpd port> <png>
 for spec in crt15:320x240 crt:640x480 tv:720x576 lcd:1280x720; do
     display="${spec%%:*}"
     res="${spec#*:}"
-    for scene in library nowplaying menu audio info inputtest; do
+    for scene in library nowplaying menu owner queue search music use audio info wizard inputtest; do
         shot "$display" "$res" "$scene" "$port_many" "$out/$display-$scene.png"
     done
     shot "$display" "$res" library "$port_one" "$out/$display-songs.png"

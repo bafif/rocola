@@ -6,7 +6,7 @@ import pygame
 import pytest
 
 from rocola import app as rapp
-from rocola import config, ui
+from rocola import config, panels, ui
 from rocola import input as actions
 from rocola.config import Config
 from rocola.skin import Skin
@@ -29,9 +29,10 @@ def test_the_menu_goes_through_the_themes_by_era_and_saves_each(conf):
     app = rapp.RocolaApp()
     app.theme = Theme.load(app.config.theme_dir)
     app.skin = Skin(app.theme)
-    playing, menu = ui.NowPlayingScene(app), ui.MenuScene(app)
-    app.scenes = {"nowplaying": playing, "menu": menu}
-    menu.index = menu.options.index("theme")
+    playing, menu = ui.NowPlayingScene(app), panels.OwnerScene(app)
+    app.scenes = {"nowplaying": playing, "owner": menu}
+    menu.on_enter()
+    menu.index = [key for key, *_ in menu.items].index("theme")
     seen = []
     for _ in range(4):
         playing._record = object()

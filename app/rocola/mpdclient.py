@@ -167,15 +167,18 @@ class MPDClient:
     def previous(self) -> None:
         self._send("previous")
 
-    def set_volume(self, vol: int) -> None:
-        self._send(f"setvol {max(0, min(100, vol))}")
+    def set_volume(self, vol: int) -> int:
+        vol = max(0, min(100, vol))
+        self._send(f"setvol {vol}")
+        return vol
 
-    def change_volume(self, delta: int) -> None:
+    def change_volume(self, delta: int) -> int:
+        """The new volume."""
         try:
             cur = int(self.status().get("volume", "50"))
         except ValueError:
             cur = 50
-        self.set_volume(cur + delta)
+        return self.set_volume(cur + delta)
 
     def update(self) -> None:
         self._send("update")
@@ -246,17 +249,49 @@ class MPDClient:
     def add(self, uri: str) -> None:
         self._send(f'add "{_esc(uri)}"')
 
-    def play_uri(self, uri: str) -> None:
-        """Queue a file; if nothing is playing, play that file right away.
+    def queue(self) -> List[Dict[str, str]]:
+        """The whole queue, in order; each song with its "Pos" and "Id"."""
+        return [o for o in self._as_objects(self._send("playlistinfo"), "file") if "file" in o]
 
-        While a song plays the new one just waits its turn in the queue (jukebox).
-        Stopped or paused, it starts by id: a bare `play` would resume the paused
-        song, or restart the queue from its first song once it has run out.
+    def remove_id(self, song_id: str) -> None:
+        self._send(f"deleteid {int(song_id)}")
+
+    def drop_played(self, count: int) -> None:
+        """Take the first `count` songs out of the queue (they already played)."""
+        if count > 0:
+            self._send(f"delete 0:{count}")
+
+    def add_many(self, uris: List[str]) -> List[str]:
+        """Queue several songs at the end, in order; the ids MPD gave them. A song MPD does
+        not take (it was just deleted) is left out."""
+        ids = []
+        for uri in uris:
+            try:
+                ids.append(self._as_dict(self._send(f'addid "{_esc(uri)}"')).get("Id", ""))
+            except MPDAckError:
+                continue
+        return [i for i in ids if i]
+
+    def play_uris(self, uris: List[str]) -> int:
+        """Queue songs and make sure something plays; how many were taken.
+
+        While a song plays the new ones wait their turn (jukebox). Paused or stopped with
+        songs still waiting, the music goes on from where it was, so nobody's song is jumped;
+        with nothing waiting, the first of the new ones starts right away: a bare `play` would
+        resume the paused song, or restart a queue that had run out from its first song.
         """
-        song_id = self._as_dict(self._send(f'addid "{_esc(uri)}"')).get("Id")
-        if self.status().get("state") == "play":
-            return
-        self._send(f"playid {song_id}" if song_id else "play")
+        before = self.status()
+        ids = self.add_many(uris)
+        if not ids or before.get("state") == "play":
+            return len(ids)
+        if "nextsong" in before:
+            self._send("pause 0" if before.get("state") == "pause" else "play")
+        else:
+            self._send(f"playid {ids[0]}")
+        return len(ids)
+
+    def play_uri(self, uri: str) -> None:
+        self.play_uris([uri])
 
 
 def _esc(text: str) -> str:

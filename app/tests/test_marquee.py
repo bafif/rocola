@@ -7,6 +7,7 @@ import time
 
 import pygame
 import pytest
+from stubs import AppParts
 
 from rocola import app as rapp
 from rocola import config, ui
@@ -16,25 +17,13 @@ from rocola.skin import Skin, chase
 from rocola.theme import Theme
 
 
-class FakeApp:
-    motion_only = False
-    song_started = None
-    booted_at = None
-    attract = False
-    BOOT_S = 1.0
-
+class FakeApp(AppParts):
     def __init__(self, level="completo"):
         self.theme = Theme.load(Config().theme_dir)
         self.skin = Skin(self.theme)
         self.skin.bubbles = lambda: (0, 5)  # no tubes here: they have their own tests
         self.effects = EffectsGovernor(level)
         self.state = {"song": {}, "status": {}, "cover": None}
-
-    def marquee_title(self):
-        return "ROCOLA"
-
-    def button_label(self, action):
-        return ""
 
 
 @pytest.fixture
@@ -114,6 +103,7 @@ def test_the_app_notes_when_a_new_song_starts_playing():
     app._cover_uri = None
     app._db_update = None
     app._last_stats = 0.0
+    app.jukebox = AppParts().jukebox
     app.scenes = {}
     app.dirty = False
 
@@ -268,30 +258,24 @@ def test_the_app_asks_for_the_next_song_only_when_the_queue_changes():
     assert asked == [3] and app.state["next"] == {}
 
 
-def test_the_legend_puts_each_button_number_on_its_cap(monkeypatch):
-    from rocola import input as actions
-
-    app = rapp.RocolaApp.__new__(rapp.RocolaApp)
-    assert app.button_label(actions.SELECT) == ""  # no controls known: plain caps
-    app.input = actions.InputManager()  # the default map: Select is button 0, Menu 3
-    assert [app.button_label(a) for a in (actions.SELECT, actions.MENU, actions.UP)] == [
-        "0",
-        "3",
-        "",
-    ]
+def test_the_legend_shows_the_controls_that_were_touched_last():
+    app = FakeApp()
     scene = ui.LibraryScene(app)
-    items = scene._legend_items()
-    assert [control for control, _cap, _text in items] == [
-        "stick_v",
-        "stick_h",
-        "button",
-        "button",
-        "button",
+    scene.songs = [{"file": "a.mp3"}]
+    assert scene._legend_items() == [
+        ("key_v", "", "Mover"),
+        ("key_h", "", "Página"),
+        ("key", "Enter", "Elegir"),
+        ("key", "Esc", "Atrás"),
+        ("key", "F10", "Menú"),
     ]
-    assert [(cap, text) for _c, cap, text in items][2:] == [
-        ("0", "Elegir"),
-        ("1", "Atrás"),
-        ("3", "Menú"),
+    app.input.device = "buttons"
+    del app.input.buttonmap[3]  # a board with no Menu button
+    assert scene._legend_items() == [
+        ("stick_v", "", "Mover"),
+        ("stick_h", "", "Página"),
+        ("button", "", "Elegir"),
+        ("button", "", "Atrás"),
     ]
 
 
@@ -308,4 +292,4 @@ def test_now_playing_says_play_when_it_is_paused():
     app = playing("pause")
     assert ui.NowPlayingScene(app)._legend_items()[0][2] == "Seguir"
     app.state["status"]["state"] = "play"
-    assert ui.NowPlayingScene(app)._legend_items()[0][2] == "Pausa"
+    assert ui.NowPlayingScene(app)._legend_items()[0][2] == "Pausa (mantener: siguiente)"

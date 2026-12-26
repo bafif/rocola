@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import pygame
 import pytest
+from stubs import AppParts
 
 from rocola import input as rin
 from rocola import ui
 
 
-class FakeApp:
+class FakeApp(AppParts):
     theme = None
 
     def __init__(self):
         self.scenes: list[str] = []
 
-    def set_scene(self, name: str) -> None:
-        self.scenes.append(name)
+    def leave_panel(self) -> None:
+        self.scenes.append("owner")
 
 
 def ev(kind, **attrs):
@@ -67,7 +68,7 @@ def test_back_twice_in_a_row_returns_to_menu(scene):
     scene.record(back, rin.BACK)
     assert scene.app.scenes == []
     scene.record(back, rin.BACK)
-    assert scene.app.scenes == ["menu"]
+    assert scene.app.scenes == ["owner"]
 
 
 def test_idle_timeout_returns_to_menu(scene, monkeypatch):
@@ -76,4 +77,4 @@ def test_idle_timeout_returns_to_menu(scene, monkeypatch):
     scene.on_enter()
     t[0] += scene.IDLE_EXIT_S + 1
     scene.draw(None)  # leaves before touching the surface
-    assert scene.app.scenes == ["menu"]
+    assert scene.app.scenes == ["owner"]

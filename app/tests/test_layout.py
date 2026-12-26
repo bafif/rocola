@@ -6,9 +6,12 @@ import pygame
 import pytest
 
 from rocola import app as rapp
-from rocola import audio, bt, library, ui
-from rocola.config import ASSETS_DIR
+from rocola import audio, bt, i18n, library, music, panels, ui
+from rocola import input as rin
+from rocola.config import ASSETS_DIR, Config
 from rocola.effects import EffectsGovernor
+from rocola.jukebox import Coins, Jukebox
+from rocola.settings import Settings
 from rocola.skin import Skin
 from rocola.theme import Theme
 
@@ -40,6 +43,10 @@ def make_app(size, display, theme):
         "cover": None,
         "next": SONGS[1],
     }
+    app.config = Config()
+    app.settings = Settings(use="local", name="Un nombre bien largo")  # the most lines
+    app.jukebox = Jukebox(app.settings, Coins(ASSETS_DIR / "missing"))
+    app.gestures, app.input = rin.Gestures(), rin.InputManager()
     app.scenes = {}
     app.screen = pygame.display.get_surface()
     return app
@@ -60,8 +67,44 @@ def scenes(app, monkeypatch):
     lib.songs = SONGS
     lib.stack = library.reopen(SONGS, lib.stack)
     lib.stack.append(library.open_row(lib.view.rows[1]))
-    out = {"library": lib, "nowplaying": ui.NowPlayingScene(app), "menu": ui.MenuScene(app)}
-    out["menu"].notice = "No se pudo abrir el instalador: " + "motivo largo " * 10
+    app.scenes["library"] = lib
+    queue = [dict(s, duration="200", Id=str(i)) for i, s in enumerate(SONGS)]
+    playing = {"state": "play", "song": "0", "nextsong": "1", "elapsed": "20"}
+
+    class MPD:
+        def status(self):
+            return playing
+
+        def queue(self):
+            return queue
+
+    monkeypatch.setattr(app, "mpd_safe", lambda fn: fn(MPD()), raising=False)
+    monkeypatch.setattr(music, "room", lambda root: (1_234_567_890, 7_000_000_000))
+    empty, broken = ui.LibraryScene(app), ui.LibraryScene(app)
+    broken.error = "x"
+    out = {"library": lib, "empty": empty, "broken": broken}
+    out |= {"nowplaying": ui.NowPlayingScene(app), "menu": panels.MenuScene(app)}
+    for name, scene in {
+        "owner": panels.OwnerScene,
+        "queue": panels.QueueScene,
+        "use": panels.UseScene,
+        "music": panels.MusicScene,
+        "search": panels.SearchScene,
+        "name": panels.NameScene,
+        "code": panels.CodeScene,
+        "wizard": panels.WizardScene,
+        "hold": panels.HoldScene,
+    }.items():
+        out[name] = scene(app)
+    for name in ("menu", "owner", "queue", "use", "music", "search", "name", "code", "wizard"):
+        out[name].on_enter()
+    out["search"].typed("c")
+    out["code"].message = i18n.t("code.wait", seconds=30)
+    out["wizard"].step = 6  # one that may be skipped, with its long explanation
+    lines = [SONGS[0]["Artist"], i18n.t("music.frees", n=1234, size="560 MB")]
+    lines.append(i18n.t("music.no_way_back"))
+    out["hold"].ask(i18n.t("header.delete"), lines, 3, print, "music", "legend.hold_delete")
+    out["owner"].notice = "No se pudo abrir el instalador: " + "motivo largo " * 10
     out["audio"] = ui.AudioScene(app)
     out["info"] = ui.InfoScene(app)
     tester = ui.InputTestScene(app)
@@ -71,11 +114,15 @@ def scenes(app, monkeypatch):
     return out
 
 
+@pytest.mark.parametrize("lang", i18n.LANGUAGES)
+@pytest.mark.parametrize("device", ["keyboard", "buttons"])
 @pytest.mark.parametrize(("size", "display", "theme"), CASES, ids=IDS)
-def test_no_scene_cuts_text(size, display, theme, monkeypatch):
+def test_no_scene_cuts_text(size, display, theme, device, lang, monkeypatch):
+    i18n.set_language(lang)
     pygame.init()
     screen = pygame.display.set_mode(size)
     app = make_app(size, display, theme)
+    app.input.device = device
     bounds = app.theme.safe_rect(size)  # inside the margin of the display, not just the screen
     cut = []
     real, real_legend = app.skin.text, app.skin.legend
@@ -121,6 +168,7 @@ def test_the_selector_shows_a_page_of_cards_inside_the_safe_area(size, display, 
     lib.songs = SONGS * 3  # and on an album, more songs than fit on a page
     lib.stack = library.reopen(lib.songs, lib.stack)
     lib.stack.append(library.open_row(lib.view.rows[0]))
+    lib.view.index = 0
     lib.draw(screen)
     pygame.quit()
     columns, rows = app.theme.profile.cards
@@ -130,3 +178,21 @@ def test_the_selector_shows_a_page_of_cards_inside_the_safe_area(size, display, 
     assert not any(a.colliderect(b) for i, a in enumerate(rects) for b in rects[i + 1 :])
     assert len({r.x for r in rects}) == columns  # two columns, A1 at the top of the left one
     assert rects[1].y > rects[0].y and rects[rows].x > rects[0].x
+
+
+@pytest.mark.parametrize("lang", i18n.LANGUAGES)
+@pytest.mark.parametrize(("size", "display", "theme"), CASES, ids=IDS)
+def test_the_signs_fit_over_any_screen(size, display, theme, lang):
+    i18n.set_language(lang)
+    pygame.init()
+    screen = pygame.display.set_mode(size)
+    skin = make_app(size, display, theme).skin
+    safe = skin.safe_rect(screen)
+    long = "Agregada: Un artista con un nombre largo — Una canción que tampoco entra"
+    signs = [
+        skin.notice(screen, long, i18n.t("notice.board_detail"), 0.4),
+        skin.volume_sign(screen, i18n.t("nowplaying.volume"), 100),
+        skin.letter_sign(screen, "Ñ"),
+    ]
+    pygame.quit()
+    assert all(safe.contains(r) for r in signs)

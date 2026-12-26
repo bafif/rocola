@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from stubs import AppParts
+
 from rocola import input as actions
 from rocola import library
 from rocola.i18n import t
@@ -73,7 +75,8 @@ def test_artist_lists_albums_oldest_first_then_by_name():
         "News of the World",
     ]
     everything = library.open_row(view.rows[0])
-    assert [r.song["file"] for r in everything.rows] == [
+    assert [r.kind for r in everything.rows[:2]] == ["play", "mix"]
+    assert [r.song["file"] for r in everything.rows[2:]] == [
         "q/jazz/01.mp3",
         "q/opera/01.mp3",
         "q/opera/02.mp3",
@@ -84,7 +87,9 @@ def test_artist_lists_albums_oldest_first_then_by_name():
 def test_album_tracks_follow_disc_and_track_numbers():
     view = library.open_row(row(library.root_view(LIBRARY), "Queen"))
     album = library.open_row(row(view, "A Night at the Opera"))
-    assert labels(album) == ["01  Death on Two Legs", "02  Lazing on a Sunday"]
+    whole = ["Reproducir todo", "Mezclar"]
+    assert labels(album) == [*whole, "01  Death on Two Legs", "02  Lazing on a Sunday"]
+    assert album.index == 2  # on the first song: pressing twice never sends the whole record
     assert album.title == "A Night at the Opera"
     discs = [
         song("x/2-01.mp3", "X", "Live", "Encore", "1", Disc="2"),
@@ -110,13 +115,18 @@ def test_compilation_groups_by_album_artist_and_names_each_track_artist():
     root = library.root_view(comp + SODA)
     assert labels(root) == [t("library.all_songs"), "Soda Stereo", "Varios"]
     album = library.open_row(row(root, "Varios"))
-    assert labels(album) == ["01  Charly García — Demoliendo hoteles", "02  Spinetta — Muchacha"]
+    assert labels(album)[2:] == [
+        "01  Charly García — Demoliendo hoteles",
+        "02  Spinetta — Muchacha",
+    ]
 
 
 def test_untagged_songs_get_their_file_name():
     view = library.open_row(row(library.root_view(LIBRARY), t("library.unknown_artist")))
     assert view.title == f"{t('library.unknown_artist')} / {t('library.unknown_album')}"
     assert labels(view) == ["tema01.mp3"]
+    filled = [library.fill_in(s) for s in LIBRARY]  # what the jukebox shows
+    assert "tema01" in [s["Title"] for s in filled]
 
 
 def test_reopen_keeps_the_place_and_stops_where_a_level_is_gone():
@@ -139,7 +149,7 @@ def test_reopen_keeps_the_place_and_stops_where_a_level_is_gone():
     assert [v.title for v in library.reopen([], [root, artist])] == [""]
 
 
-class FakeApp:
+class FakeApp(AppParts):
     """Just what LibraryScene needs from RocolaApp."""
 
     def __init__(self, songs):
@@ -153,13 +163,10 @@ class FakeApp:
             def all_files(self):
                 return list(outer.songs)
 
-            def play_uri(self, uri):
-                outer.played.append(uri)
-
         self.mpd = Client()
 
-    def mpd_safe(self, fn):
-        fn(self.mpd)
+    def choose(self, songs):
+        self.played += [s["file"] for s in songs]
 
     def set_scene(self, name):
         self.scene = name
@@ -184,13 +191,12 @@ def test_scene_goes_down_to_a_song_and_back_up():
     scene.handle(actions.DOWN)
     scene.handle(actions.SELECT)  # its second track
     assert app.played == ["q/opera/02.mp3"]
-    assert app.scene == "nowplaying"
+    assert app.scene is None  # and it stays there, to go on choosing
 
-    # Coming back from the now playing screen lands on the same album.
-    app.scene = None
+    # Coming back from another screen lands on the same album.
     scene.on_enter()
     assert scene.view.title == "A Night at the Opera"
-    assert scene.view.index == 1
+    assert scene.view.index == 3
     scene.handle(actions.BACK)
     scene.handle(actions.BACK)
     assert scene.view.title == ""

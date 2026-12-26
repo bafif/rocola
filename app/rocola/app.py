@@ -8,19 +8,49 @@ import time
 
 import pygame
 
-from . import config, i18n, ui
+from . import config, i18n, library, panels, ui
 from . import input as rin
 from .config import Config
 from .effects import EffectsGovernor
+from .jukebox import Jukebox
 from .mpdclient import MPDClient, MPDError
+from .settings import Controls, Settings
 from .skin import Skin
 from .theme import Theme
 
 # Root unit that runs the installer on its own console (os/rootfs-overlay).
 INSTALLER_UNIT = "rocola-installer.service"
 
+_INPUT = (
+    pygame.KEYDOWN,
+    pygame.KEYUP,
+    pygame.JOYBUTTONDOWN,
+    pygame.JOYBUTTONUP,
+    pygame.JOYAXISMOTION,
+    pygame.JOYHATMOTION,
+)
+
 # Expose events: the window has to be drawn again although nothing in it changed.
 _EXPOSE = {getattr(pygame, n) for n in ("VIDEOEXPOSE", "WINDOWEXPOSED") if hasattr(pygame, n)}
+
+
+# The keys the legends show for each action, the best known first.
+_KEYS = {
+    rin.SELECT: "Enter",
+    rin.BACK: "Esc",
+    rin.MENU: "F10",
+    rin.PLAYPAUSE: "legend.key_space",
+    rin.NEXT: "N",
+    rin.VOLUP: "+",
+}
+
+
+class Overlay:
+    """What is shown for a moment over any screen: a notice, the volume or a letter."""
+
+    def __init__(self, draw, until: float) -> None:
+        self.draw = draw
+        self.until = until
 
 
 class RocolaApp:
@@ -28,6 +58,7 @@ class RocolaApp:
     # once on a button) and draws again at least once a HEARTBEAT_S, for the scenes that
     # count seconds (Bluetooth, the controls test).
     IDLE_WAIT_MS = 250
+    HELD_WAIT_MS = 15  # while something is held: what it does goes by the clock
     HEARTBEAT_S = 1.0
 
     # When the song playing now started (time.monotonic()): the marquee's lamps run for a
@@ -49,7 +80,14 @@ class RocolaApp:
     IDLE_S = 300.0
     BOOT_S = 1.0
     # Screens that run something of their own and are never left by themselves.
-    NO_IDLE = ("inputtest", "btpair")
+    NO_IDLE = ("inputtest", "btpair", "wizard")
+    # The owner's screens: Back from them returns to the owner's menu.
+    OWNER_SCENES = ("audio", "music", "use", "wizard", "inputtest", "info", "hold", "btpair")
+    # Any two buttons held this long open «Configurar botones», whatever they are wired to.
+    COMBO_S = 5.0
+    overlay: Overlay | None = None
+    _combo_since: float | None = None
+    came_from = ""  # the screen before this one
     last_input = 0.0
     attract = False
     # The screen to go back to with the first button after the jukebox went somewhere by
@@ -61,6 +99,9 @@ class RocolaApp:
         i18n.set_language(i18n.detect())
         self.mpd = MPDClient(self.config.mpd_host, self.config.mpd_port)
         self.input = rin.InputManager()
+        self.gestures = rin.Gestures()
+        self.settings = Settings.load()
+        self.jukebox = Jukebox(self.settings)
         self.theme: Theme | None = None
         self.skin: Skin | None = None
         self.dirty = True  # something changed since the last frame drawn
@@ -98,22 +139,17 @@ class RocolaApp:
         # Los nombres de tecla de rocola.toml se resuelven con SDL: después de pygame.init().
         self.input.keymap = rin.build_keymap(self.config.keys)
         self.input.buttonmap = rin.build_buttonmap(self.config.buttons)
-        self.input.init_joysticks()
+        Controls.load().apply(self.input)
+        if self.input.init_joysticks():
+            self.input.device = "buttons"
+        self._fit_gestures()
         # En runtime no bloqueamos esperando a MPD: la UI tiene que dibujar de
         # inmediato (si no, el arranque queda en NEGRO hasta que MPD responde, ~30s
         # en hardware lento). El loop conecta en segundo plano y _on_mpd_connected
         # puebla la biblioteca al conectar. En modo captura sí intentamos 1 vez.
         self._connect_mpd(retries=1 if self.config.screenshot else 0)
 
-        self.scenes = {
-            "library": ui.LibraryScene(self),
-            "nowplaying": ui.NowPlayingScene(self),
-            "menu": ui.MenuScene(self),
-            "audio": ui.AudioScene(self),
-            "info": ui.InfoScene(self),
-            "inputtest": ui.InputTestScene(self),
-            "btpair": ui.BtPairScene(self),
-        }
+        self.scenes = self.build_scenes()
         shot = self.config.screenshot_scene if self.config.screenshot else ""
         self.attract = shot == "attract"  # the capture of the attraction mode
         self.set_scene("library" if shot in ("", "attract") else shot)
@@ -135,7 +171,9 @@ class RocolaApp:
             if was_animating and not animating:
                 self.dirty = True  # the last moving frame is on screen: draw the still one
             was_animating = animating
-            self._handle_events(0 if animating or self.dirty else self.IDLE_WAIT_MS)
+            wait = self.HELD_WAIT_MS if self.gestures.active else self.IDLE_WAIT_MS
+            self._handle_events(0 if animating or self.dirty else wait)
+            self._check_held(time.monotonic())
             # Dibujar PRIMERO: la UI aparece desde el primer frame, sin esperar a
             # MPD. Recién después sondeamos/(re)conectamos MPD, así un MPD lento o
             # caído no deja la pantalla en negro al arrancar (sólo la congela un
@@ -157,12 +195,44 @@ class RocolaApp:
 
         self._shutdown()
 
+    def build_scenes(self) -> dict:
+        return {
+            "library": ui.LibraryScene(self),
+            "nowplaying": ui.NowPlayingScene(self),
+            "menu": panels.MenuScene(self),
+            "owner": panels.OwnerScene(self),
+            "queue": panels.QueueScene(self),
+            "search": panels.SearchScene(self),
+            "music": panels.MusicScene(self),
+            "use": panels.UseScene(self),
+            "name": panels.NameScene(self),
+            "code": panels.CodeScene(self),
+            "hold": panels.HoldScene(self),
+            "wizard": panels.WizardScene(self),
+            "audio": ui.AudioScene(self),
+            "info": ui.InfoScene(self),
+            "inputtest": ui.InputTestScene(self),
+            "btpair": ui.BtPairScene(self),
+        }
+
     def _draw(self) -> list | None:
         """The scene, with the theme's scanlines over what it drew; the rects that changed."""
         rects = self.scene.draw(self.screen) if self.scene else None
+        if self.overlay is not None:
+            rects = self._draw_overlay(rects)
         if getattr(self.scene, "scanlines", False) and self.effects.level != "apagado":
             self.skin.scanlines(self.screen, rects)
         return rects
+
+    def _draw_overlay(self, rects: list | None) -> list | None:
+        """The overlay on top of the frame; over a frame where only a few things moved, again
+        only when one of them went over it."""
+        where = getattr(self.overlay, "rect", None)
+        apart = where is not None and not any(where.colliderect(r) for r in rects or ())
+        if rects is not None and apart:
+            return rects
+        self.overlay.rect = self.overlay.draw(self.screen)
+        return None if rects is None else [*rects, self.overlay.rect]
 
     @staticmethod
     def _present(rects: list | None) -> None:
@@ -193,26 +263,103 @@ class RocolaApp:
         for event in events:
             if event.type == pygame.QUIT:
                 self.running = False
-            elif event.type in (
-                pygame.KEYDOWN,
-                pygame.JOYBUTTONDOWN,
-                pygame.JOYAXISMOTION,
-                pygame.JOYHATMOTION,
-            ):
-                action = self.input.translate(event)
-                self.dirty = True
-                touched = action is not None or event.type in (pygame.KEYDOWN, pygame.JOYBUTTONDOWN)
-                if touched and self._wake():
-                    continue  # the first button only wakes the jukebox
-                record = getattr(self.scene, "record", None)
-                if record is not None:
-                    record(event, action)  # la prueba de controles recibe todo, crudo
-                elif action and self.scene:
-                    self.scene.handle(action)
+            elif event.type in _INPUT:
+                self._handle_input(event, time.monotonic())
             elif event.type in (pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED):
-                self.input.init_joysticks()
+                self._board_changed(event.type == pygame.JOYDEVICEADDED)
             elif event.type in _EXPOSE:
                 self.dirty = True
+
+    def _handle_input(self, event, now: float) -> None:
+        """A control pressed or let go. The screens that show or learn the controls get them as
+        they are; the rest get actions, after the gestures say what holding them means."""
+        changes = self.input.changes(event)
+        pressed = any(down for _c, _a, down in changes)
+        self._watch_combo(now)
+        if pressed or event.type == pygame.KEYDOWN:
+            self.dirty = True
+            if self._wake():
+                self.gestures.reset()
+                return  # the first button only wakes the jukebox
+        if pressed and event.type == pygame.KEYDOWN and self._typed(event):
+            return
+        scene = self.scene
+        if hasattr(scene, "control"):  # «Configurar botones»
+            for control, _action, down in changes:
+                scene.control(control, down)
+            return
+        if hasattr(scene, "record"):  # the controls test gets everything, raw
+            if pressed or event.type in (pygame.JOYAXISMOTION, pygame.JOYHATMOTION):
+                scene.record(event, next((a for _c, a, down in changes if down), None))
+            return
+        for _control, action, down in changes:
+            if action is None:
+                continue
+            turn = self.gestures.press if down else self.gestures.release
+            for what in turn(action, now):
+                self.act(what)
+
+    def _typed(self, event) -> bool:
+        """A key of a real keyboard, on a screen where one writes."""
+        typed = getattr(self.scene, "typed", None)
+        char = getattr(event, "unicode", "")
+        return bool(typed and char and typed("\b" if event.key == pygame.K_BACKSPACE else char))
+
+    def act(self, action: str) -> None:
+        """Do what a control means, on whatever screen this is."""
+        self.dirty = True
+        if action == rin.OWNER:
+            if self.scene_name() not in ("owner", "code", "hold", *self.OWNER_SCENES):
+                self.open_owner()
+        elif action == rin.COIN:
+            self._coin()
+        elif self.scene is not None:
+            self.scene.handle(action)
+
+    def _check_held(self, now: float) -> None:
+        for action in self.gestures.poll(now):
+            self.act(action)
+        if self._combo_since is not None and now - self._combo_since >= self.COMBO_S:
+            self._combo_since = None
+            self.gestures.reset()
+            if self.scene_name() != "wizard":
+                self._guarded("wizard")
+        if self.overlay is not None and now >= self.overlay.until:
+            self.overlay = None
+            self.dirty = True
+
+    def _watch_combo(self, now: float) -> None:
+        if self.input.pressed_buttons() != 2:
+            self._combo_since = None
+        elif self._combo_since is None:
+            self._combo_since = now
+
+    def _board_changed(self, added: bool) -> None:
+        """A board was plugged in or out."""
+        had = len(self.input.joysticks)
+        now = self.input.init_joysticks()
+        self.gestures.reset()
+        self.dirty = True
+        if added and now > had:
+            self.input.device = "buttons"
+            if not Controls.load().buttons:  # nobody said which button is which
+                self.notify(i18n.t("notice.board"), i18n.t("notice.board_detail"), 10)
+        elif not now:
+            self.input.device = "keyboard"
+
+    def _fit_gestures(self) -> None:
+        """What a board has no button for goes to the ones it has, held."""
+        manager = self.input
+        self.gestures.one_button = manager.has(rin.SELECT) and not manager.has(rin.BACK)
+        self.gestures.no_menu = manager.has(rin.BACK) and not manager.has(rin.MENU)
+
+    def learn_controls(self, controls: Controls) -> None:
+        """What «Configurar botones» learned: from now on, and for the next start."""
+        controls.save()
+        self.input.keymap = rin.build_keymap(self.config.keys)
+        self.input.buttonmap = rin.build_buttonmap(self.config.buttons)
+        controls.apply(self.input)
+        self._fit_gestures()
 
     def _shutdown(self) -> None:
         try:
@@ -224,12 +371,143 @@ class RocolaApp:
     def set_scene(self, name: str) -> None:
         scene = self.scenes.get(name)
         if scene is not None:
+            self.came_from = self.scene_name()
             self.scene = scene
+            self.gestures.reset()
             scene.on_enter()
             self.dirty = True
 
     def open_menu(self) -> None:
         self.set_scene("menu")
+
+    def open_owner(self) -> None:
+        self._guarded("owner")
+
+    def _guarded(self, name: str) -> None:
+        """Go to one of the owner's screens, through the code when there is one."""
+        self._after_code = name
+        if self.settings.code:
+            self.scenes["code"].setting = False
+            self.set_scene("code")
+        else:
+            self.enter_owner()
+
+    _after_code = "owner"
+
+    def enter_owner(self) -> None:
+        """The code was right, or there is none."""
+        self.set_scene(self._after_code)
+
+    def leave_panel(self) -> None:
+        """Back from a panel: to the owner's menu, or to the empty library that opened the
+        speakers' screen (a guest must not get into the settings through it)."""
+        self.set_scene("library" if self._speakers_only else "owner")
+
+    @property
+    def _speakers_only(self) -> bool:
+        lib = self.scenes.get("library")
+        return self.scene_name() == "audio" and lib is not None and not lib.songs
+
+    def ask_hold(self, title, lines, seconds, on_yes, back, legend) -> None:
+        """Ask to hold Choose before something that cannot be undone."""
+        self.scenes["hold"].ask(title, lines, seconds, on_yes, back, legend)
+        self.set_scene("hold")
+
+    def power_off(self) -> None:
+        failed = panels.power_off()
+        if failed:
+            self.set_scene("owner")
+            self.notify(i18n.t("notice.off_failed", detail=failed))
+
+    # --- over any screen ----------------------------------------------------
+    def notify(self, text: str, sub: str = "", seconds: float = 4.0, fraction=None) -> None:
+        """A sign at the bottom of whatever screen this is, for a moment."""
+        self._show(lambda s: self.skin.notice(s, text, sub, fraction), seconds)
+
+    def show_letter(self, letter: str) -> None:
+        self._show(lambda s: self.skin.letter_sign(s, letter), 0.8)
+
+    def _show(self, draw, seconds: float) -> None:
+        self.overlay = Overlay(draw, time.monotonic() + seconds)
+        self.dirty = True
+
+    # --- the music ----------------------------------------------------------
+    def poll_soon(self) -> None:
+        """Ask MPD at the next turn, not in up to a second: something was just changed."""
+        self._last_poll = 0.0
+
+    def transport(self, action: str) -> None:
+        """The music's own controls, the same on every screen. In a venue, the owner says
+        which of them guests may use."""
+        needs = {
+            rin.PLAYPAUSE: "pause",
+            rin.NEXT: "skip",
+            rin.PREV: "skip",
+            rin.VOLUP: "volume",
+            rin.VOLDOWN: "volume",
+        }.get(action)
+        if needs is None:
+            return
+        if not self.jukebox.allows(needs):
+            self.notify(i18n.t("notice.not_guests"))
+        elif action in (rin.VOLUP, rin.VOLDOWN):
+            self._volume(5 if action == rin.VOLUP else -5)
+        else:
+            does = {
+                rin.PLAYPAUSE: lambda c: c.toggle(),
+                rin.NEXT: lambda c: c.next(),
+                rin.PREV: lambda c: c.previous(),
+            }[action]
+            self.mpd_safe(does)
+            self.poll_soon()
+
+    def _volume(self, delta: int) -> None:
+        got = []
+        self.mpd_safe(lambda c: got.append(c.change_volume(delta)))
+        if not got or got[0] is None:
+            return
+        self.state["status"] = {**self.state["status"], "volume": str(got[0])}
+        name = i18n.t("nowplaying.volume")
+        self._show(lambda s: self.skin.volume_sign(s, name, got[0]), 2.0)
+
+    def _coin(self) -> None:
+        if self.jukebox.coin():
+            self.notify(i18n.t("notice.coin"), self._credits_text())
+
+    def _credits_text(self) -> str:
+        left = self.jukebox.credits
+        if left is None:
+            return ""
+        if not left:
+            return i18n.t("notice.no_credits")
+        return i18n.t("notice.credit_one") if left == 1 else i18n.t("notice.credits", n=left)
+
+    def choose(self, songs: list[dict[str, str]]) -> None:
+        """Somebody chose a song, or a whole record: queue it and say when it plays."""
+        got = []
+        self.mpd_safe(lambda c: got.append(self.jukebox.choose(c, songs)))
+        self.poll_soon()
+        out = got[0] if got else None
+        t = i18n.t
+        name = library.song_label(library.fill_in(songs[0])) if songs else ""
+        many = out is not None and out.count > 1
+        if out is None or out.what == "failed":
+            text, sub = t("notice.failed"), ""
+        elif out.what == "waiting":
+            text, sub = t("notice.waiting"), ""
+        elif out.what == "full":
+            text, sub = t("notice.full"), t("notice.full_detail")
+        elif out.what == "no_credit":
+            text, sub = t("notice.no_credit"), ""
+        elif out.what == "playing":
+            text = t("notice.playing_many", n=out.count) if many else t("notice.playing", song=name)
+            sub = self._credits_text()
+        else:
+            text = t("notice.added_many", n=out.count) if many else t("notice.added", song=name)
+            sub = t("notice.after_one") if out.ahead == 1 else t("notice.after", n=out.ahead)
+            if self.jukebox.credits is not None:
+                sub = f"{sub} · {self._credits_text()}"
+        self.notify(text, sub)
 
     def scene_name(self) -> str:
         return next((name for name, s in self.scenes.items() if s is self.scene), "")
@@ -310,6 +588,9 @@ class RocolaApp:
             self.state["status"], self.state["song"] = status, song
             self._update_cover()
             self._update_next(status)
+            library_songs = self.scenes["library"].songs if "library" in self.scenes else []
+            if self.jukebox.follow(self.mpd, status, song, library_songs):
+                self.poll_soon()
             scanning = "updating_db" in status
             if self._scanning and not scanning:  # db_update counts whole seconds: two scans
                 self._db_update = None  # that end in the same one look like a single scan
@@ -353,14 +634,24 @@ class RocolaApp:
 
     # --- header (branding) -----------------------------------------------
     def marquee_title(self) -> str:
-        return self.theme.title_for(i18n.language())
+        return self.settings.name or self.theme.title_for(i18n.language())
 
-    def button_label(self, action: str) -> str:
-        """What the cap of `action`'s button says in the legends: its number, as docs/06 and
-        «Probar controles» call it; "" when no button does it (a keyboard only)."""
-        buttons = getattr(getattr(self, "input", None), "buttonmap", None) or {}
-        found = sorted(i for i, a in buttons.items() if a == action)
-        return str(found[0]) if found else ""
+    def legend_items(self, legend: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+        """A screen's legend with the controls that were touched last: the keys of a keyboard
+        by their name, or the caps and the stick of a cabinet. A button the board does not
+        have is left out."""
+        out = []
+        for control, action, key in legend:
+            if self.input.device == "keyboard":
+                if control == "button":
+                    name = _KEYS.get(action, "")
+                    name = i18n.t(name) if name.startswith("legend.") else name
+                    out.append(("key", name, i18n.t(key)))
+                else:
+                    out.append((control.replace("stick", "key"), "", i18n.t(key)))
+            elif control != "button" or self.input.has(action):
+                out.append((control, "", i18n.t(key)))
+        return out
 
     # --- instalador -------------------------------------------------------
     def launch_installer(self) -> str | None:
@@ -392,16 +683,17 @@ class RocolaApp:
     def theme_name(self) -> str:
         return self.theme.name
 
-    def next_theme(self) -> None:
+    def next_theme(self, step: int = 1) -> None:
         """Dress the jukebox in the next theme at once, and save it (theme.conf) for the next
         start; the live system forgets it when it is turned off, like everything else."""
         names = config.themes()
         if not names:
             return
-        at = names.index(self.config.theme) if self.config.theme in names else -1
-        self.config.theme = names[(at + 1) % len(names)]
+        at = names.index(self.config.theme) if self.config.theme in names else -step
+        self.config.theme = names[(at + step) % len(names)]
         self.theme = Theme.load(self.config.theme_dir, self.config.display)
         self.skin = Skin(self.theme)
+        self.overlay = None  # it was drawn in the old one
         playing = self.scenes.get("nowplaying")
         if playing is not None:
             playing.restyle()

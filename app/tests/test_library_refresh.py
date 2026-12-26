@@ -10,6 +10,7 @@ from rocola.app import RocolaApp
 class CountingLibrary:
     def __init__(self) -> None:
         self.refreshes = 0
+        self.songs: list = []
 
     def refresh(self) -> None:
         self.refreshes += 1

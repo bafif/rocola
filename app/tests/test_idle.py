@@ -6,8 +6,10 @@ import time
 
 import pygame
 import pytest
+from stubs import AppParts
 
 from rocola import app as rapp
+from rocola import input as rin
 from rocola import ui
 from rocola.config import Config
 from rocola.effects import EffectsGovernor
@@ -25,10 +27,11 @@ class Screen:
 
 def bare_app(scene="library", playing=False):
     app = rapp.RocolaApp.__new__(rapp.RocolaApp)
-    app.scenes = {n: Screen() for n in ("library", "nowplaying", "menu", "inputtest", "btpair")}
+    app.scenes = {n: Screen() for n in ("library", "nowplaying", "menu", *app.NO_IDLE)}
     app.scene = app.scenes[scene]
     app.state = {"status": {"state": "play" if playing else "stop"}}
     app.dirty = False
+    app.gestures, app.input = rin.Gestures(), rin.InputManager()
     app.last_input = 0.0
     return app
 
@@ -82,24 +85,12 @@ def test_a_button_while_the_marquee_lights_up_only_skips_it():
     assert app.booted_at is None  # lit: from here a button does what it says
 
 
-class FakeApp:
-    motion_only = False
-    song_started = None
-    booted_at = None
-    attract = False
-    BOOT_S = 1.0
-
+class FakeApp(AppParts):
     def __init__(self):
         self.skin = Skin(Theme.load(Config().theme_dir))
         self.skin.bubbles = lambda: (0, 5)  # no tubes here: they have their own tests
         self.effects = EffectsGovernor()
         self.state = {"song": {}, "status": {}, "cover": None}
-
-    def marquee_title(self):
-        return "ROCOLA"
-
-    def button_label(self, action):
-        return ""
 
 
 @pytest.fixture

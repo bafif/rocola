@@ -7,15 +7,19 @@ from types import SimpleNamespace
 import pytest
 
 from rocola import app as rapp
-from rocola import ui
+from rocola import panels, ui
+from rocola.settings import Settings
 
 
 @pytest.mark.parametrize(("live", "shown"), [(True, True), (False, False)])
 def test_install_option_only_on_the_usb_stick(monkeypatch, live, shown):
-    monkeypatch.setattr(ui.sysinfo, "is_live", lambda: live)
-    keys = ui.MenuScene._options()
+    monkeypatch.setattr(panels.sysinfo, "is_live", lambda: live)
+    app = bare_app()
+    app.settings = Settings()
+    app.theme_name = lambda: "Ámbar"
+    keys = [key for key, *_ in panels.OwnerScene(app).rows()]
     assert ("install" in keys) is shown
-    assert keys[-1] == "back"
+    assert keys[-2:] == ["off", "back"]
 
 
 def bare_app() -> rapp.RocolaApp:

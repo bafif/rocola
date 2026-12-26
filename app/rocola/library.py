@@ -8,12 +8,62 @@ ui.py only draws the views built here.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .i18n import t
 
 Song = dict[str, str]
+
+
+# Folders that only say "here is the music": they are never an artist.
+_MUSIC_FOLDERS = {"musica", "música", "music", "canciones", "songs", "mp3", "audio", "audios"}
+# "CD1", "Disc 2": a disc of an album, not an album.
+_DISC_FOLDER = re.compile(r"(?i)^(cd|dis[ck]o?)\s*\d+$")
+_LEADING_NUMBER = re.compile(r"^\s*(\d{1,3})(?:\s*[-._)]\s*|\s+)(?=\D)")
+
+
+def _clean(name: str) -> str:
+    return " ".join(name.replace("_", " ").split())
+
+
+def fill_in(song: Song) -> Song:
+    """`song` with the artist, album and title its file does not carry, from its place.
+
+    By the folders, "Artist/Album/01 - Title.mp3"; with a single level the folder is the
+    artist. Loose files go by their name, "Artist - Title.mp3". What the file says always
+    wins, and a song that says it all comes back as it is.
+    """
+    if song.get("Artist") and song.get("Album") and song.get("Title"):
+        return song
+    parts = [p for p in song.get("file", "").split("/") if p]
+    if not parts:
+        return song
+    out = dict(song)
+    folders = [p for p in parts[:-1] if _clean(p).casefold() not in _MUSIC_FOLDERS]
+    while folders and _DISC_FOLDER.match(_clean(folders[-1])):
+        folders.pop()
+    stem = parts[-1].rsplit(".", 1)[0] if "." in parts[-1] else parts[-1]
+    name = _clean(stem)
+    number = _LEADING_NUMBER.match(name)
+    title = name[number.end() :] if number else name
+    artist = song.get("Artist") or song.get("AlbumArtist") or ""
+    if folders:
+        artist = artist or _clean(folders[0])
+        if len(folders) > 1:
+            out.setdefault("Album", _clean(folders[-1]))
+    if " - " in title:  # "Artist - Title", or the artist repeated in front of the title
+        first, rest = (x.strip() for x in title.split(" - ", 1))
+        if not artist or first.casefold() == artist.casefold():
+            artist, title = artist or first, rest
+    if artist and not out.get("Artist"):
+        out["Artist"] = artist
+    if not out.get("Title"):
+        out["Title"] = title or name
+    if number and not out.get("Track"):
+        out["Track"] = number.group(1)
+    return out
 
 
 def artist_of(song: Song) -> str:
@@ -92,27 +142,34 @@ def track_label(song: Song, album_artist: str) -> str:
     return f"{number:02d}  {title}" if number else title
 
 
+# Cards that do something with a whole record instead of opening it or playing one song.
+ACTIONS = ("play", "mix")
+
+
 @dataclass
 class Row:
     """One line of a view: a folder to open (kind + songs) or a song to play."""
 
     label: str
-    kind: str = "song"  # "song", "all", "artist" or "album"
+    kind: str = (
+        "song"  # "song", "all", "artist", "album"; "play" and "mix" send `songs` all at once
+    )
     songs: list[Song] = field(default_factory=list)
     song: Song | None = None
     name: str | None = None  # the tag behind an artist or album label ("" when untagged)
+    whole: bool = False  # "all" of one artist: small enough to offer playing it all
 
     @property
     def key(self) -> tuple[str, str]:
         # By tag, not by label: the labels of "all" rows and untagged folders change
         # with the language, and reopen() must still find them after a switch.
-        if self.kind == "all":
+        if self.kind in ("all", *ACTIONS):
             return (self.kind, "")
         return (self.kind, self.label if self.name is None else self.name)
 
     @property
     def is_folder(self) -> bool:
-        return self.kind != "song"
+        return self.kind in ("all", "artist", "album")
 
 
 @dataclass
@@ -123,6 +180,11 @@ class View:
     index: int = 0
     top: int = 0
 
+    @property
+    def in_order(self) -> bool:
+        """The names go from A to Z, so jumping to the next letter makes sense."""
+        return any(row.kind == "artist" for row in self.rows)
+
 
 def _song_rows(songs: Iterable[Song]) -> list[Row]:
     return [Row(song_label(s), song=s) for s in songs]
@@ -130,6 +192,15 @@ def _song_rows(songs: Iterable[Song]) -> list[Row]:
 
 def _track_rows(tracks: Iterable[Song]) -> list[Row]:
     return [Row(track_label(s, artist_of(s)), song=s) for s in tracks]
+
+
+def _whole(rows: list[Row], songs: list[Song]) -> tuple[list[Row], int]:
+    """`rows` after the two cards that send all of `songs`, and where the cursor starts: on the
+    first song, so pressing twice by accident never sends the whole record."""
+    if len(songs) < 2:
+        return rows, 0
+    cards = [Row(t(f"library.{kind}"), kind, songs) for kind in ACTIONS]
+    return cards + rows, len(cards)
 
 
 def root_view(songs: list[Song]) -> View:
@@ -149,21 +220,85 @@ def root_view(songs: list[Song]) -> View:
 def open_row(row: Row) -> View:
     """The view a folder row opens. An artist with a single album opens that album."""
     if row.kind == "all":
-        return View(row.label, _song_rows(row.songs), row.key)
+        if not row.whole:
+            return View(row.label, _song_rows(row.songs), row.key)
+        rows, first = _whole(_song_rows(row.songs), row.songs)
+        return View(row.label, rows, row.key, first)
     if row.kind == "artist":
         albums = by_album(row.songs)
         if len(albums) == 1:
             name, tracks = albums[0]
             title = f"{row.label} / {name or t('library.unknown_album')}"
-            return View(title, _track_rows(tracks), row.key)
+            rows, first = _whole(_track_rows(tracks), tracks)
+            return View(title, rows, row.key, first)
         everything = [s for _name, tracks in albums for s in tracks]
-        rows = [Row(t("library.all_by", artist=row.label), "all", everything)]
+        rows = [Row(t("library.all_by", artist=row.label), "all", everything, whole=True)]
         rows += [
             Row(name or t("library.unknown_album"), "album", tracks, name=name)
             for name, tracks in albums
         ]
         return View(row.label, rows, row.key)
-    return View(row.label, _track_rows(row.songs), row.key)  # album: tracks already in order
+    rows, first = _whole(_track_rows(row.songs), row.songs)  # album: already in order
+    return View(row.label, rows, row.key, first)
+
+
+def initial(name: str) -> str:
+    """The letter a name goes under: without its accent, "#" for anything but a letter."""
+    for char in name.strip():
+        if char.casefold() == "ñ":
+            return "Ñ"
+        plain = unicodedata.normalize("NFD", char)[0].upper()
+        return plain if plain.isalpha() else "#"
+    return "#"
+
+
+def jump_letter(rows: list[Row], index: int, delta: int) -> int:
+    """The first card of the next letter; backwards, the first of this one and then of the one
+    before. It stays at the ends instead of going around."""
+    if not rows:
+        return 0
+    letters = [None if r.kind == "all" else initial(r.label) for r in rows]
+    if delta > 0:
+        return next((i for i in range(index, len(rows)) if letters[i] != letters[index]), index)
+    start = index
+    while start > 0 and letters[start - 1] == letters[index]:
+        start -= 1
+    if start < index or start == 0:
+        return start
+    start -= 1
+    while start > 0 and letters[start - 1] == letters[start]:
+        start -= 1
+    return start
+
+
+def fold(text: str) -> str:
+    """`text` as the search compares it: no accents, no capitals, only letters and numbers."""
+    plain = unicodedata.normalize("NFD", text.casefold())
+    kept = "".join(c if c.isalnum() else " " for c in plain if not unicodedata.combining(c))
+    return " ".join(kept.split())
+
+
+def search(songs: list[Song], text: str, limit: int = 60) -> list[Row]:
+    """Artists and then songs with a word that starts with each word of `text`."""
+    words = fold(text).split()
+    if not words:
+        return []
+
+    def matches(name: str) -> bool:
+        have = fold(name).split()
+        return all(any(h.startswith(w) for h in have) for w in words)
+
+    rows = [
+        Row(name, "artist", tracks, name=name)
+        for name, tracks in by_artist(songs)
+        if name and matches(name)
+    ]
+    for song in songs:
+        if len(rows) >= limit:
+            break
+        if matches(_title(song)):
+            rows.append(Row(song_label(song), song=song))
+    return rows[:limit]
 
 
 # The letters of the codes: no I and no O, which read as 1 and 0 on a title card.
@@ -200,7 +335,7 @@ def flip_page(index: int, count: int, per_page: int, delta: int) -> int:
 
 def card_text(row: Row) -> tuple[str, str]:
     """What a card says: a song's title and artist, or a folder's name and how many songs."""
-    if row.is_folder:
+    if row.is_folder or row.kind in ACTIONS:
         n = len(row.songs)
         return row.label, t("library.one_song") if n == 1 else t("library.songs", n=n)
     song = row.song or {}

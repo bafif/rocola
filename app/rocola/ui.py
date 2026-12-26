@@ -11,10 +11,11 @@ import io
 import math
 import threading
 import time
+from pathlib import Path
 
 import pygame
 
-from . import audio, bt, i18n, library, sysinfo
+from . import audio, bt, library, music, sysinfo
 from . import input as actions
 from .i18n import t
 from .skin import chase, progress
@@ -34,7 +35,15 @@ class Scene:
 
     def on_enter(self) -> None: ...
 
-    def handle(self, action: str) -> None: ...
+    def handle(self, action: str) -> None:
+        """An action this screen has no use of its own for: the music's buttons work here too."""
+        self.app.transport(action)
+
+    # What the legend at the bottom shows here: (control, action, text).
+    LEGEND: list[tuple[str, str, str]] = []
+
+    def _legend_items(self) -> list[tuple[str, str, str]]:
+        return self.app.legend_items(self.LEGEND)
 
     def draw(self, surface) -> list | None:
         """Draw the scene; the rects that changed, or None when the whole screen did."""
@@ -62,13 +71,12 @@ class PanelScene(Scene):
             bottom -= self.skin.line_height(self._hint_size(surface)) + max(4, h // 60)
         return pygame.Rect(safe.x, top, safe.w, bottom - top)
 
-    def _hint(self, surface, text: str) -> None:
-        """The line at the bottom that says what each key or button does here."""
+    def _legend(self, surface) -> None:
+        """What each key or button does here, at the bottom."""
         safe = self.skin.safe_rect(surface)
-        size = self._hint_size(surface)
-        # By what the text measures drawn: some fonts draw taller than their line height.
-        y = safe.bottom - self.skin.render(text, size, "dim", max_width=safe.w).get_height()
-        self.skin.text(surface, text, (safe.x, y), size, "dim", max_width=safe.w)
+        height = self.skin.line_height(self._hint_size(surface))
+        rect = pygame.Rect(safe.x, safe.bottom - height, safe.w, height)
+        self.skin.legend(surface, rect, self._legend_items())
 
 
 def _basename(path: str) -> str:
@@ -87,9 +95,6 @@ class JukeboxScene(Scene):
     # Frames a second for the bubbles, by effects level ("apagado": they stay still).
     BUBBLES_FPS = {"completo": 15, "suave": 8}
 
-    # What the legend at the bottom shows here: (control, action, text) — the action's
-    # button number goes on the cap.
-    LEGEND: list[tuple[str, str, str]] = []
     _marquee_shown = ("", "")  # what the marquee said in the last whole frame
 
     def _layout(self, surface) -> tuple[pygame.Rect, pygame.Rect, pygame.Rect, list]:
@@ -116,12 +121,6 @@ class JukeboxScene(Scene):
         safe = self.skin.safe_rect(surface)
         height = max(14, surface.get_height() // 22)
         return pygame.Rect(safe.x, safe.bottom - height, safe.w, height)
-
-    def _legend_items(self) -> list[tuple[str, str, str]]:
-        return [
-            (control, self.app.button_label(action) if control == "button" else "", t(key))
-            for control, action, key in self.LEGEND
-        ]
 
     def _chase_step(self) -> int | None:
         """The step the running lamps are on, or None when they rest (all lit). They run for
@@ -230,6 +229,9 @@ class JukeboxScene(Scene):
         return rects
 
 
+WELCOME = ("welcome.plug", "welcome.kinds", "welcome.speakers", "welcome.owner")
+
+
 class LibraryScene(JukeboxScene):
     """The selector: the library by artist and album (library.py builds the views) as cards
     in two columns, a page at a time, each with its code (A1, A2…). ↑↓ move one card, ←→ a
@@ -264,10 +266,10 @@ class LibraryScene(JukeboxScene):
     def refresh(self) -> None:
         self.error = None
         try:
-            self.songs = self.app.mpd.all_files()
+            self.songs = [library.fill_in(s) for s in self.app.mpd.all_files()]
         except Exception as exc:  # noqa: BLE001 - mostrar cualquier fallo en pantalla
             self.songs = []
-            self.error = str(exc)
+            self.error = str(exc) or type(exc).__name__
             return  # keep the place: the next refresh reopens it
         self.stack = library.reopen(self.songs, self.stack)
 
@@ -289,16 +291,10 @@ class LibraryScene(JukeboxScene):
                 view.index = library.flip_page(view.index, count, self._per_page(), delta)
         elif action == actions.SELECT and count:
             self._select(view.rows[view.index])
-        elif action == actions.PLAYPAUSE:
-            self.app.mpd_safe(lambda c: c.toggle())
-        elif action == actions.NEXT:
-            self.app.mpd_safe(lambda c: c.next())
-        elif action == actions.PREV:
-            self.app.mpd_safe(lambda c: c.previous())
-        elif action == actions.VOLUP:
-            self.app.mpd_safe(lambda c: c.change_volume(+5))
-        elif action == actions.VOLDOWN:
-            self.app.mpd_safe(lambda c: c.change_volume(-5))
+        elif action in (actions.JUMP_LEFT, actions.JUMP_RIGHT) and count:
+            self._jump(1 if action == actions.JUMP_RIGHT else -1)
+        elif action == actions.SELECT and not self.songs and not self.error:
+            self.app.set_scene("audio")  # with no music, try the speakers meanwhile
         elif action == actions.BACK:
             if len(self.stack) > 1:
                 self.stack.pop()
@@ -306,15 +302,47 @@ class LibraryScene(JukeboxScene):
                 self.app.set_scene("nowplaying")
         elif action == actions.MENU:
             self.app.open_menu()
+        else:
+            super().handle(action)
+
+    def _jump(self, delta: int) -> None:
+        """The stick held to a side: letter by letter where the names are in order, with the
+        letter big on the screen, and page by page anywhere else."""
+        view = self.view
+        if not view.in_order:
+            pages = -(-len(view.rows) // self._per_page())
+            page = view.index // self._per_page() + delta
+            if 0 <= page < pages:  # held, it stops at the ends instead of going around
+                view.index = library.flip_page(view.index, len(view.rows), self._per_page(), delta)
+            return
+        view.index = library.jump_letter(view.rows, view.index, delta)
+        row = view.rows[view.index]
+        if row.kind == "artist":
+            self.app.show_letter(library.initial(row.label))
 
     def _select(self, row: library.Row) -> None:
         if row.is_folder:
             self.stack.append(library.open_row(row))
-            return
-        uri = (row.song or {}).get("file")
-        if uri:
-            self.app.mpd_safe(lambda c: c.play_uri(uri))
-            self.app.set_scene("nowplaying")
+        elif row.kind == "mix":
+            self.app.choose(self.app.jukebox.mixed(row.songs))
+        elif row.kind == "play":
+            self.app.choose(row.songs)
+        elif row.song:
+            self.app.choose([row.song])  # and we stay here, to go on choosing
+
+    def open_artist(self, row: library.Row) -> None:
+        """Go to an artist found by the search, as if opened from the first screen."""
+        root = library.root_view(self.songs)
+        root.index = next((i for i, r in enumerate(root.rows) if r.key == row.key), 0)
+        self.stack = [root]
+        if root.rows and root.rows[root.index].key == row.key:
+            self.stack.append(library.open_row(root.rows[root.index]))
+
+    def forget(self, uris: set[str]) -> None:
+        """Songs that were just deleted: out of the screens before MPD notices."""
+        if uris:
+            self.songs = [s for s in self.songs if s["file"] not in uris]
+            self.stack = library.reopen(self.songs, self.stack)
 
     def _per_page(self) -> int:
         columns, rows = self.skin.grid()
@@ -329,13 +357,11 @@ class LibraryScene(JukeboxScene):
         where = " / ".join(v.title for v in self.stack[1:]) or t("header.library")
         area = self._frame(surface, where)
 
-        if self.error or not self.songs:
-            size = max(16, h // 18)
-            if self.error:
-                text, tone = t("library.mpd_error", error=self.error), "alert"
-            else:
-                text, tone = t("library.empty"), "dim"
-            skin.text(surface, text, area.topleft, size, tone, max_width=area.w)
+        if self.error:
+            skin.sign(surface, area, t("library.waiting"), [t("library.waiting_detail")])
+            return None
+        if not self.songs:
+            skin.sign(surface, area, t("library.empty"), [t(key) for key in WELCOME])
             return None
 
         view = self.view
@@ -359,6 +385,12 @@ class LibraryScene(JukeboxScene):
             skin.card(surface, rect, code, title, subtitle, i == view.index, kind)
 
         return None
+
+    def _legend_items(self) -> list[tuple[str, str, str]]:
+        if self.error or not self.songs:  # nothing to move around in
+            legend = [("button", actions.SELECT, "legend.speakers")] if not self.error else []
+            return self.app.legend_items([*legend, ("button", actions.MENU, "legend.menu")])
+        return super()._legend_items()
 
     def _draw_legend(self, surface, rect: pygame.Rect) -> pygame.Rect:
         """The legend, with the page at the right when there is more than one."""
@@ -418,8 +450,7 @@ class NowPlayingScene(JukeboxScene):
 
     LEGEND = [
         ("button", actions.PLAYPAUSE, "legend.pause"),
-        ("button", actions.NEXT, "legend.next"),
-        ("button", actions.VOLUP, "legend.volume"),
+        ("button", actions.SELECT, "legend.queue"),
         ("button", actions.BACK, "legend.library"),
         ("button", actions.MENU, "legend.menu"),
     ]
@@ -435,26 +466,25 @@ class NowPlayingScene(JukeboxScene):
         self._turning_since: float | None = None
 
     def handle(self, action: str) -> None:
-        if action in (actions.BACK, actions.SELECT):
+        if action == actions.BACK:
             self.app.set_scene("library")
-        elif action == actions.PLAYPAUSE:
-            self.app.mpd_safe(lambda c: c.toggle())
-        elif action == actions.NEXT:
-            self.app.mpd_safe(lambda c: c.next())
-        elif action == actions.PREV:
-            self.app.mpd_safe(lambda c: c.previous())
-        elif action == actions.VOLUP:
-            self.app.mpd_safe(lambda c: c.change_volume(+5))
-        elif action == actions.VOLDOWN:
-            self.app.mpd_safe(lambda c: c.change_volume(-5))
+        elif action == actions.SELECT:
+            self.app.set_scene("queue")
         elif action == actions.MENU:
             self.app.open_menu()
+        elif action in (actions.UP, actions.DOWN):  # a board with no volume buttons
+            self.app.transport(actions.VOLUP if action == actions.UP else actions.VOLDOWN)
+        elif action == actions.JUMP_RIGHT:  # nor one to skip
+            self.app.transport(actions.NEXT)
+        else:
+            super().handle(action)
 
     def _legend_items(self) -> list[tuple[str, str, str]]:
-        items = super()._legend_items()
-        if self.app.state.get("status", {}).get("state") != "play":  # the button plays again
-            items[0] = (items[0][0], items[0][1], t("legend.play"))
-        return items
+        playing = self.app.state.get("status", {}).get("state") == "play"
+        pause = "legend.pause_skip" if self.app.jukebox.allows("skip") else "legend.pause"
+        first = ("button", actions.PLAYPAUSE, pause if playing else "legend.play")
+        allowed = [first] if self.app.jukebox.allows("pause") else []
+        return self.app.legend_items([*allowed, *self.LEGEND[1:]])
 
     def _turning(self) -> bool:
         playing = self.app.state.get("status", {}).get("state") == "play"
@@ -523,9 +553,9 @@ class NowPlayingScene(JukeboxScene):
         not fit leaves out the album first and then what comes next."""
         skin = self.skin
         h = surface.get_height()
-        song = self.app.state.get("song", {})
+        song = library.fill_in(self.app.state.get("song", {}))
         status = self.app.state.get("status", {})
-        upcoming = self.app.state.get("next") or {}
+        upcoming = library.fill_in(self.app.state.get("next") or {})
         big, body = skin.fit_size(max(22, h // 12), box.w, "title"), max(16, h // 20)
         line = skin.line_height(body)
         gap = max(3, h // 80)
@@ -540,7 +570,8 @@ class NowPlayingScene(JukeboxScene):
         rows += [("progress", line, 0)] if song.get("file") else []
         rows += [("volume", line, 0)] if volume.isdigit() else []  # MPD says -1 with no mixer
         rows += [("state", line, 0)] if state != "play" else []
-        rows += [("next", line, 1)] if upcoming.get("file") else []
+        picked = song.get("file") and song.get("file") == self.app.jukebox.picked
+        rows += [("next", line, 1)] if upcoming.get("file") or picked else []
         for level in (2, 1):
             if sum(r[1] + gap for r in rows) - gap <= box.h:
                 break
@@ -565,7 +596,9 @@ class NowPlayingScene(JukeboxScene):
             elif what == "state":
                 skin.text(surface, t(_STATES.get(state, "status.stop")), (box.x, y), body, "alert")
             else:
-                text = t("nowplaying.next", song=library.song_label(upcoming))
+                text = t("nowplaying.picked")
+                if upcoming.get("file"):
+                    text = t("nowplaying.next", song=library.song_label(upcoming))
                 skin.text(surface, text, (box.x, y), body, "dim", max_width=box.w)
             y += height + gap
 
@@ -581,92 +614,16 @@ class NowPlayingScene(JukeboxScene):
 _STATES = {"play": "status.play", "pause": "status.pause", "stop": "status.stop"}
 
 
-class MenuScene(PanelScene):
-    # Each option's label is the catalog's "menu.<option>".
-    OPTIONS = ["audio", "info", "inputtest", "update", "theme", "language", "install", "back"]
-
-    def __init__(self, app):
-        super().__init__(app)
-        self.index = 0
-        self.options = self._options()
-        self.notice: str | None = None  # why the last option failed, shown below the list
-
-    @staticmethod
-    def _options() -> list[str]:
-        # The installer clones the USB stick; on a rocola already installed on a disk it
-        # has nothing to clone from, so the option only shows up in the live system.
-        live = sysinfo.is_live()
-        return [opt for opt in MenuScene.OPTIONS if opt != "install" or live]
-
-    def on_enter(self) -> None:
-        self.index = 0
-        self.notice = None
-        self.options = self._options()
-
-    def handle(self, action: str) -> None:
-        if action == actions.UP:
-            self.index = (self.index - 1) % len(self.options)
-        elif action == actions.DOWN:
-            self.index = (self.index + 1) % len(self.options)
-        elif action in (actions.BACK, actions.MENU):
-            self.app.set_scene("library")
-        elif action == actions.SELECT:
-            self._activate(self.options[self.index])
-
-    def _activate(self, key: str) -> None:
-        if key == "audio":
-            self.app.set_scene("audio")
-        elif key == "info":
-            self.app.set_scene("info")
-        elif key == "inputtest":
-            self.app.set_scene("inputtest")
-        elif key == "update":
-            self.app.mpd_safe(lambda c: c.update())
-            self.app.set_scene("library")
-        elif key == "theme":
-            self.notice = None
-            self.app.next_theme()
-        elif key == "language":
-            self.notice = None
-            self.app.change_language(i18n.next_language(i18n.language()))
-        elif key == "install":
-            self.notice = self.app.launch_installer()
-        else:
-            self.app.set_scene("library")
-
-    def _label_values(self, key: str) -> dict[str, str]:
-        return {"name": self.app.theme_name()} if key == "theme" else {}
-
-    def draw(self, surface) -> None:
-        h = surface.get_height()
-        skin = self.skin
-        area = self._frame(surface, t("header.menu"), hint=False)
-        size, small = max(18, h // 16), max(14, h // 26)
-        notice_h = skin.line_height(small) + 10 if self.notice else 0
-        # On a short screen (320×240 at 15 kHz) the gaps shrink, then the letters, so the
-        # last option and the notice are never left below the bottom edge.
-        pitch = min(skin.line_height(size) + 14, (area.h - notice_h) // len(self.options))
-        size = skin.shrink_to(size, pitch)
-        slack = area.h - notice_h - pitch * len(self.options)
-        y = area.y + max(0, min(h // 6 - 8, slack // 2))
-        for i, key in enumerate(self.options):
-            selected = i == self.index
-            tone = "alert" if selected else "normal"
-            prefix = "> " if selected else "  "
-            label = prefix + t(f"menu.{key}", **self._label_values(key))
-            skin.text(
-                surface, label, (area.centerx, y), size, tone, max_width=area.w, align="center"
-            )
-            y += pitch
-        if self.notice:
-            pos = (area.centerx, y + 10)
-            skin.text(surface, self.notice, pos, small, "alert", "body", area.w, "center")
-
-
 class AudioScene(PanelScene):
     """Selector de salida de audio: lista los *sinks* de PipeWire y permite elegir uno
     (lo prueba con un tono). Incluye un acceso para emparejar un dispositivo Bluetooth.
     """
+
+    LEGEND = [
+        ("stick_v", actions.UP, "legend.move"),
+        ("button", actions.SELECT, "legend.choose_test"),
+        ("button", actions.BACK, "legend.back"),
+    ]
 
     def __init__(self, app):
         super().__init__(app)
@@ -697,9 +654,11 @@ class AudioScene(PanelScene):
             # caía en _select() y, con la lista de sinks vacía, la fila "Emparejar
             # Bluetooth" es el índice 0 → saltaba a emparejar sin que nadie lo pidiera.
             if action in (actions.BACK, actions.MENU):
-                self.app.set_scene("menu")
+                self.app.leave_panel()
             elif action == actions.SELECT:
                 self.refresh()
+            else:
+                super().handle(action)
             return
         if action == actions.UP:
             self.index = (self.index - 1) % self._count()
@@ -707,8 +666,10 @@ class AudioScene(PanelScene):
             self.index = (self.index + 1) % self._count()
         elif action == actions.SELECT:
             self._select()
-        elif action in (actions.BACK, actions.MENU):
-            self.app.set_scene("menu")
+        elif action in (actions.BACK, actions.LEFT, actions.MENU):
+            self.app.leave_panel()
+        else:
+            super().handle(action)
 
     def _select(self) -> None:
         if self._is_pair_row(self.index):
@@ -756,22 +717,35 @@ class AudioScene(PanelScene):
                 text = f"{marker}[{s.kind}] {s.description}"
             skin.text(surface, text, (area.x + 8, y), size, tone, max_width=area.w - 16)
 
-        self._hint(surface, t("audio.hint"))
+        self._legend(surface)
 
 
 class InfoScene(PanelScene):
     """Información / diagnóstico del sistema (sólo lectura)."""
+
+    LEGEND = [("button", actions.BACK, "legend.back")]
 
     def __init__(self, app):
         super().__init__(app)
         self.rows: list[tuple[str, str]] = []
 
     def on_enter(self) -> None:
-        self.rows = sysinfo.collect(self.app.screen)
+        self.rows = sysinfo.collect(self.app.screen) + self._music()
+
+    def _music(self) -> list[tuple[str, str]]:
+        from .panels import megabytes  # panels.py builds on this module
+
+        free, total = music.room(Path(self.app.config.music_dir))
+        if not total:
+            return []
+        text = t("info.room_left", free=megabytes(free), total=megabytes(total))
+        return [(t("info.room"), text)]
 
     def handle(self, action: str) -> None:
-        if action in (actions.BACK, actions.SELECT, actions.MENU):
-            self.app.set_scene("menu")
+        if action in (actions.BACK, actions.LEFT, actions.SELECT, actions.MENU):
+            self.app.leave_panel()
+        else:
+            super().handle(action)
 
     def draw(self, surface) -> None:
         h = surface.get_height()
@@ -790,7 +764,7 @@ class InfoScene(PanelScene):
             skin.text(surface, str(value), (area.x + col, y), size, max_width=area.w - col)
             y += line_h
 
-        self._hint(surface, t("info.hint"))
+        self._legend(surface)
 
 
 def describe_event(event) -> str | None:
@@ -838,12 +812,12 @@ class InputTestScene(PanelScene):
         self.lines.append(f"{desc}  ->  {action or t('input.no_action')}")
         del self.lines[: -self.MAX_LINES]
         if action == actions.BACK and self.last_action == actions.BACK:
-            self.app.set_scene("menu")
+            self.app.leave_panel()
         self.last_action = action
 
     def draw(self, surface) -> None:
         if time.monotonic() - self.last_input > self.IDLE_EXIT_S:
-            self.app.set_scene("menu")
+            self.app.leave_panel()
             return
         h = surface.get_height()
         skin = self.skin
@@ -859,7 +833,11 @@ class InputTestScene(PanelScene):
             skin.text(surface, line, (area.x, y), size, max_width=area.w)
             y += line_h
 
-        self._hint(surface, t("input.hint", seconds=round(self.IDLE_EXIT_S)))
+        safe = skin.safe_rect(surface)
+        size = self._hint_size(surface)
+        text = t("input.hint", seconds=round(self.IDLE_EXIT_S))
+        y = safe.bottom - skin.render(text, size, "dim", max_width=safe.w).get_height()
+        skin.text(surface, text, (safe.x, y), size, "dim", max_width=safe.w)
 
 
 class BtPairScene(PanelScene):
@@ -871,6 +849,11 @@ class BtPairScene(PanelScene):
     """
 
     SCAN_SECS = 12
+    LEGEND = [
+        ("stick_v", actions.UP, "legend.move"),
+        ("button", actions.SELECT, "legend.pair"),
+        ("button", actions.BACK, "legend.back"),
+    ]
 
     def __init__(self, app):
         super().__init__(app)
@@ -1008,7 +991,7 @@ class BtPairScene(PanelScene):
             name = self.devices[i][1]
             skin.text(surface, name, (area.x + 8, y), size, tone, max_width=area.w - 16)
 
-        self._hint(surface, t("bt.hint"))
+        self._legend(surface)
 
     def _draw_message(self, surface, text: str) -> None:
         h = surface.get_height()

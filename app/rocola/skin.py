@@ -261,7 +261,8 @@ class Skin:
     ) -> pygame.Rect:
         """What each button does here, drawn as the cabinet's controls: `items` are
         (control, what its cap says, what it does), the control "stick_v" or "stick_h" (the
-        stick, up and down or left and right) or "button". From the left; what does not fit
+        stick, up and down or left and right) or "button"; or, for a keyboard, "key" (its
+        name on the cap), "key_v" or "key_h" (its arrows). From the left; what does not fit
         is left out. The rect it took."""
         rect = pygame.Rect(rect)
         cap = max(8, rect.h - 2)
@@ -270,15 +271,41 @@ class Skin:
         x = rect.x
         for control, label, text in items:
             img = self.render(text, size, "dim")
-            width = cap + gap // 2 + img.get_width()
+            wide = cap
+            if control == "key" and label:  # as wide as the name on the key
+                name = self.render(label, max(8, cap * 3 // 5), "ink", "digits")
+                wide = max(cap, name.get_width() + cap // 2)
+            width = wide + gap // 2 + img.get_width()
             if x + width > rect.right:
                 break
-            self._control(
-                surface, pygame.Rect(x, rect.centery - cap // 2, cap, cap), control, label
-            )
-            surface.blit(img, (x + cap + gap // 2, rect.centery - img.get_height() // 2))
+            box = pygame.Rect(x, rect.centery - cap // 2, wide, cap)
+            if control in ("key", "key_v", "key_h"):
+                self._key(surface, box, control, label)
+            else:
+                self._control(surface, box, control, label)
+            surface.blit(img, (x + wide + gap // 2, rect.centery - img.get_height() // 2))
             x += width + gap * 2
         return pygame.Rect(rect.x, rect.y, max(0, x - gap * 2 - rect.x), rect.h)
+
+    def _key(self, surface, box: pygame.Rect, control: str, label: str) -> None:
+        """A key of a keyboard: its name, or the two arrows that move that way."""
+        radius = max(2, box.h // 6)
+        pygame.draw.rect(surface, self.theme.color("on_dark_dim"), box, border_radius=radius)
+        face = pygame.Rect(box.x, box.y, box.w, box.h - max(2, box.h // 10))
+        pygame.draw.rect(surface, self.theme.color("surface"), face, border_radius=radius)
+        if control == "key":
+            img = self.render(label, max(8, box.h * 3 // 5), "ink", "digits")
+            surface.blit(img, img.get_rect(center=face.center))
+            return
+        (cx, cy), a = face.center, max(2, face.h // 5)
+        for side in (-1, 1):
+            if control == "key_v":
+                tip, base = cy + side * (a * 2), cy + side * max(1, a // 2)
+                points = [(cx, tip), (cx - a, base), (cx + a, base)]
+            else:
+                tip, base = cx + side * (a * 2), cx + side * max(1, a // 2)
+                points = [(tip, cy), (base, cy - a), (base, cy + a)]
+            pygame.draw.polygon(surface, self.theme.color("text"), points)
 
     def _control(self, surface, box: pygame.Rect, control: str, label: str) -> None:
         glow, accent = self.theme.color("glow"), self.theme.color("accent")
@@ -373,6 +400,144 @@ class Skin:
             out.blit(blurred, (0, 0))
             out.blit(blurred, (0, 0))
         return out
+
+    # --- over any screen ------------------------------------------------------
+    def _box(self, size: tuple[int, int]) -> pygame.Surface:
+        """A sign of the theme's paper in a frame, to put over whatever is there."""
+        layer = _layer(size)
+        layer.fill(self.theme.color("surface"))
+        width = max(2, size[1] // 24)  # never 1 px: it flickers on an interlaced tube
+        pygame.draw.rect(layer, self.theme.color("accent"), layer.get_rect(), width)
+        return layer
+
+    def wrap(self, text: str, size: int, width: int, role: str = "body") -> list[str]:
+        """`text` in lines that fit in `width`, cut between words."""
+        font = self.font(role, size)
+        lines = [""]
+        for word in text.split():
+            longer = f"{lines[-1]} {word}".strip()
+            if lines[-1] and font.size(longer)[0] > width:
+                lines.append(word)
+            else:
+                lines[-1] = longer
+        return [self.fit(line, width, size, role) for line in lines]
+
+    def sign(
+        self, surface: pygame.Surface, area: pygame.Rect, title: str, steps: list[str]
+    ) -> pygame.Rect:
+        """A paper sign over the cabinet: what is going on and what to do, step by step."""
+        h = surface.get_height()
+        pad = max(5, h // 40)
+        room = area.w - 4 * pad
+        size = max(12, h // 24)
+        big = self._to_fit(title, max(18, h // 13), room, "title")
+        leads = [f"{i}.  " if len(steps) > 1 else "" for i in range(1, len(steps) + 1)]
+        while True:  # the title shrinks to its width, and the steps until all of them fit
+            whole = [lead + step for lead, step in zip(leads, steps, strict=True)]
+            lines = [x for step in whole for x in self.wrap(step, size, room)]
+            step_h = self.line_height(size) + max(1, h // 200)
+            tall = self.line_height(big, "title") + step_h * len(lines) + 3 * pad
+            if tall <= area.h or self.font("body", size - 1) is self.font("body", size):
+                break
+            size -= 1
+        lines = lines[: max(0, (area.h - self.line_height(big, "title") - 3 * pad) // step_h)]
+        tall = self.line_height(big, "title") + step_h * len(lines) + 3 * pad
+        box = pygame.Rect(area.x, area.y + (area.h - tall) // 2, area.w, tall)
+        surface.blit(self._layers.get_or(("sign", box.size), lambda: self._box(box.size)), box)
+        self.text(surface, title, (box.centerx, box.y + pad), big, "ink", "title", room, "center")
+        y = box.y + 2 * pad + self.line_height(big, "title")
+        for line in lines:
+            self.text(surface, line, (box.x + 2 * pad, y), size, "ink", max_width=room)
+            y += step_h
+        return box
+
+    def notice(
+        self, surface: pygame.Surface, text: str, sub: str = "", fraction: float | None = None
+    ) -> pygame.Rect:
+        """A sign near the bottom of any screen, with a second line and how far something has
+        gone (0 to 1). Drawn once and kept, so it can stay over a screen that moves."""
+        safe = self.safe_rect(surface)
+        h = surface.get_height()
+        big, small = max(14, h // 20), max(12, h // 27)
+        pad = max(5, h // 50)
+        steps = None if fraction is None else round(max(0.0, min(1.0, fraction)) * 100)
+
+        def make() -> pygame.Surface:
+            width = safe.w * 9 // 10
+            lines = [self.render(text, self._to_fit(text, big, width - 4 * pad), "ink")]
+            if sub:
+                lines.append(self.render(sub, self._to_fit(sub, small, width - 4 * pad), "ink_dim"))
+            bar = max(8, h // 40) if steps is not None else 0
+            tall = sum(i.get_height() for i in lines) + 2 * pad + (bar + pad if bar else 0)
+            layer = self._box((width, tall))
+            y = pad
+            for img in lines:
+                layer.blit(img, ((width - min(width - 4 * pad, img.get_width())) // 2, y))
+                y += img.get_height()
+            if bar:
+                rail = pygame.Rect(3 * pad, y + pad // 2, width - 6 * pad, bar)
+                pygame.draw.rect(layer, self.theme.color("text_dim"), rail, 2)
+                rail.w = rail.w * steps // 100
+                pygame.draw.rect(layer, self.theme.color("accent"), rail)
+            return layer
+
+        layer = self._layers.get_or(("notice", surface.get_size(), text, sub, steps), make)
+        y = safe.bottom - max(14, h // 22) - pad - layer.get_height()  # clear of the legend
+        return surface.blit(layer, (safe.centerx - layer.get_width() // 2, y))
+
+    def _to_fit(self, text: str, size: int, width: int, role: str = "body") -> int:
+        """`size`, or smaller until the whole text fits (down to the display's minimum)."""
+        while self.font(role, size).size(text)[0] > width:
+            if self.font(role, size - 1) is self.font(role, size):
+                break
+            size -= 1
+        return size
+
+    def more(self, surface, tip: tuple[int, int], size: int, up: bool) -> None:
+        """The mark of a list that goes on: a triangle whose base is at `tip`."""
+        x, y = tip
+        points = [(x - 2 * size, y), (x + 2 * size, y), (x, y - size if up else y + size)]
+        pygame.draw.polygon(surface, self.theme.color("glow"), points)
+
+    def volume_sign(self, surface: pygame.Surface, name: str, value: int) -> pygame.Rect:
+        """The volume in the middle of any screen, as a number and as lamps."""
+        safe = self.safe_rect(surface)
+        h = surface.get_height()
+        size, pad = max(16, h // 20), max(6, h // 40)
+        width = min(safe.w, max(safe.w // 2, 10 * size))
+        line = self.line_height(size)
+        lamps = max(10, h // 24)
+        box = pygame.Rect(0, 0, width, line + lamps + 3 * pad)
+        box.center = safe.center
+        surface.blit(self._box(box.size), box)
+        self.text(surface, name, (box.x + 2 * pad, box.y + pad), size, "ink")
+        self.text(
+            surface, str(value), (box.right - 2 * pad, box.y + pad), size, "ink", align="right"
+        )
+        row = pygame.Rect(box.x + 2 * pad, box.y + 2 * pad + line, width - 4 * pad, lamps)
+        surface.fill(self.theme.color("background"), row.inflate(pad, pad // 2))
+        self.lamps(surface, row, progress(14, value / 100))
+        return box
+
+    def letter_sign(self, surface: pygame.Surface, letter: str) -> pygame.Rect:
+        """The letter a list is at, big, while it goes by."""
+        side = surface.get_height() * 2 // 5
+        box = pygame.Rect(0, 0, side, side)
+        box.center = self.safe_rect(surface).center
+        surface.blit(self._box(box.size), box)
+        size = self.shrink_to(side * 4 // 5, side * 9 // 10, "title")
+        img = self.render(letter, size, "ink", "title")
+        surface.blit(img, img.get_rect(center=box.center))
+        return box
+
+    def bar(self, surface: pygame.Surface, rect: pygame.Rect, fraction: float) -> pygame.Rect:
+        """How far something has gone, on a panel (0 to 1)."""
+        rect = pygame.Rect(rect)
+        pygame.draw.rect(surface, self.theme.color("on_dark_dim"), rect, 2)
+        inside = rect.inflate(-6, -6)
+        inside.w = round(inside.w * max(0.0, min(1.0, fraction)))
+        surface.fill(self.theme.color("glow"), inside)
+        return rect
 
     # --- selection ------------------------------------------------------------
     def cursor_bar(self, surface: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
