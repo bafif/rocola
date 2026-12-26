@@ -25,7 +25,7 @@ and Spanish.
 ## Why Rocola
 
 - **Four themes, four eras.** Ámbar (late 1940s), Cromo (mid 1950s), Neón (1960s and 70s) and Display (1980s) change
-  everything on screen; «Theme», in the menu, picks it, and [you can make your own](docs/09-branding-theming.en.md).
+  everything on screen; «Theme», in Settings, picks it, and [you can make your own](docs/09-branding-theming.en.md).
   [Videos](https://bafif.github.io/rocola/en/#themes).
 - **Try it without touching the disk.** The live system runs in RAM on top of the stick's read-only image: nothing
   is written to the PC until you install.
@@ -35,7 +35,7 @@ and Spanish.
   (32- and 64-bit PCs) or UEFI x64.
 - **A stick and one button are enough.** Arcade encoders that show up as a keyboard or as a joystick work at the same
   time, and «Set up the buttons» asks for them one by one, on the screen.
-- **CRTs too.** VGA monitors and 15 kHz arcade or TV screens: the screen type is chosen in the menu and, if there is no
+- **CRTs too.** VGA monitors and 15 kHz arcade or TV screens: the screen type is chosen in Settings and, if there is no
   picture, it goes back to the previous one by itself. 15 kHz depends on the video card and its driver.
 - **For a home or for a venue.** With or without coins, and with a short menu for guests apart from the owner's.
 - **Music that stays.** Preloaded in the image, or copied from a second USB stick as soon as you plug it in. Once

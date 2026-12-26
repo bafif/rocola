@@ -87,14 +87,14 @@ Se ajusta el modeline en `display/modelines/`; cada tubo varía un poco.
 
 **Un monitor moderno se ve borroso**
 Es el modo seguro, que usa la resolución que deja el firmware. Para volver a probar el normal en el disco:
-`grub-editenv /boot/grub/grubenv unset rocola_safe` y reiniciar.
+Ajustes → **Tipo de pantalla** → **Automática**, y después apagarla y prenderla.
 
 ## Audio
 
 **No suena nada**
 - `mpc status` para ver si MPD reproduce y `mpc outputs` para ver sus salidas.
 - Revisá el mixer (`alsamixer`): puede estar en mute o con el volumen en 0.
-- En PCs con varias salidas, elegí la correcta desde el menú («Salida de audio») o fijala en
+- En PCs con varias salidas, elegí la correcta desde Ajustes («Salida de audio») o fijala en
   `/etc/rocola/audio.conf`. Los comandos para revisarlo por SSH están en [14](14-audio.md).
 
 ## Controles

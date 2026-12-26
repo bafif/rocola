@@ -157,11 +157,11 @@ Other effects a theme can ask for:
 
 ## Changing the theme
 
-In the menu (F10), **"Theme"** goes on to the next one: Ámbar, Cromo, Neón, Display and any you added. It changes at
+In Settings (hold F10, or the Menu button, for three seconds), **"Theme"** goes on to the next one: Ámbar, Cromo, Neón, Display and any you added. It changes at
 once and is saved in `/etc/rocola/theme.conf`; on the live system it lasts until power-off, and if you install the
 jukebox with a theme chosen, the disk starts with that one.
 
-With nothing chosen in the menu, `theme` in `/etc/rocola/rocola.toml` counts, with the name of a folder in `themes/`
+With nothing chosen there, `theme` in `/etc/rocola/rocola.toml` counts, with the name of a folder in `themes/`
 (`theme = "neon"`); the `ROCOLA_THEME` variable wins over both (see [07](07-rocola-app.en.md)).
 
 ## Logo

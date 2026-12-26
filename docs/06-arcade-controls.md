@@ -85,7 +85,7 @@ directamente.
 
 La app lee el joystick por **índice de botón** (la API de joystick de SDL, no la de GameController),
 así que un mapping de SDL_GameControllerDB no cambia nada. Para un encoder con otra numeración hay
-que ajustar `[buttons]`. Para ver qué índice manda cada botón: menú → **Probar controles**. Cada
+que ajustar `[buttons]`. Para ver qué índice manda cada botón: Ajustes → **Probar controles**. Cada
 tecla o botón aparece con el nombre o el índice que va en `[keys]`/`[buttons]` y la acción que le
 toca hoy. Se sale con Atrás dos veces seguidas o a los 15 s sin tocar nada, así un encoder mal
 mapeado no deja a nadie adentro. Captura: [screenshots/ui-inputtest.png](screenshots/ui-inputtest.png).

@@ -85,7 +85,7 @@ it directly.
 
 The app reads the joystick by **button index** (SDL's joystick API, not the GameController one), so
 a mapping from SDL_GameControllerDB changes nothing. For an encoder with different numbering you
-need to adjust `[buttons]`. To see which index each button sends: menu → **Test controls**. Each
+need to adjust `[buttons]`. To see which index each button sends: Settings → **Test controls**. Each
 key or button shows up with the name or index that goes in `[keys]`/`[buttons]` and the action it
 currently maps to. You exit with Back twice in a row or after 15 s without touching anything, so a
 badly mapped encoder doesn't leave anyone stuck in there. Screenshot:

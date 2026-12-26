@@ -54,7 +54,7 @@ sobrevive a un reinicio.
 
 ## En la UI
 
-En el menú (tecla **F10** o el botón de menú):
+En Ajustes (mantené F10, o el botón Menú, tres segundos):
 
 - **Salida de audio** lista los sinks de PipeWire y marca el actual con `*`. Con las flechas te
   movés, y Enter fija la salida y reproduce un sonido de prueba (una voz corta de alsa-utils) para
@@ -69,7 +69,7 @@ En el menú (tecla **F10** o el botón de menú):
   `libspa-0.2-bluetooth` hace que un parlante o auricular conectado aparezca como un sink de
   PipeWire. `/etc/bluetooth/main.conf` enciende el adaptador al arrancar (`AutoEnable=true`) y los
   dispositivos marcados como *trusted* se reconectan solos.
-- Para emparejar: menú, «Salida de audio», «Emparejar Bluetooth…». Se abre una pantalla dentro de
+- Para emparejar: Ajustes, «Salida de audio», «Emparejar Bluetooth…». Se abre una pantalla dentro de
   la app (con flechas y Enter) que busca dispositivos, los lista y hace `pair`, `trust` y
   `connect`, cada uno con su propio `bluetoothctl`, que espera la respuesta de BlueZ antes de
   salir; el emparejamiento es «just works», sin PIN. Funciona como usuario `rocola`, sin root, gracias

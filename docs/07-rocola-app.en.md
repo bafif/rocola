@@ -64,7 +64,7 @@ pygame function has to be tested on the ISO.
   TV), each with its code (A1, A2…), under the marquee, which says where you are. Artists and albums
   are index cards, with how many songs they hold; songs are cards with the title and the artist. ↑/↓
   move one at a time, ←/→ a whole page (from the last one back to the first); Back goes up one level
-  and, from the top, goes to “Now playing”. When the library reloads (USB stick, “Update library”)
+  and, from the top, goes to “Now playing”. When the library reloads (USB stick, “Look for new songs”)
   you return to the same spot. Selecting a song → if nothing is playing (or it's paused) it plays
   it; if something else is already playing, it's added to the end of the queue. Everything comes
   from the `listallinfo` that's already loaded: browsing doesn't ask MPD for anything else.
@@ -115,7 +115,7 @@ The jukebox speaks Spanish or English. At startup it uses the language saved in
 `LC_MESSAGES`, `LANG`) prefers Spanish, English otherwise. The **"Language / Idioma"** menu option
 switches between the two on the spot and saves the choice in that file (on the USB stick it lasts
 until the next reboot, like everything in the live system; on the installed disk it stays). The
-installer asks for it too and saves it. The texts live in `app/rocola/i18n.py`; a test fails if
+installed disk goes on in the language the jukebox had when installing; the console installer asks for it. The texts live in `app/rocola/i18n.py`; a test fails if
 one of them is missing a language or if an on-screen text is written outside that file.
 
 ## Rendering and performance

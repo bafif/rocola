@@ -52,7 +52,7 @@ reboot.
 
 ## In the UI
 
-In the menu (**F10** key or the menu button):
+In Settings (hold F10, or the Menu button, for three seconds):
 
 - **Audio output** lists PipeWire's sinks and marks the current one with `*`. Move with the arrows;
   Enter sets the output and plays a test sound (a short voice clip from alsa-utils) so you can
@@ -67,7 +67,7 @@ In the menu (**F10** key or the menu button):
   plugin makes a connected speaker or headset show up as a PipeWire sink. `/etc/bluetooth/main.conf`
   powers on the adapter at boot (`AutoEnable=true`), and devices marked as *trusted* reconnect on
   their own.
-- To pair: menu, "Audio output", "Pair Bluetooth…". This opens a screen inside the app (arrows and
+- To pair: Settings, "Audio output", "Pair Bluetooth…". This opens a screen inside the app (arrows and
   Enter) that scans for devices, lists them and runs `pair`, `trust` and `connect`, each with its own
   `bluetoothctl`, which waits for BlueZ's reply before exiting; pairing is "just works", no PIN. It
   works as the `rocola` user, without root, thanks to the D-Bus policy for the `bluetooth` group. When

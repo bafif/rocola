@@ -82,6 +82,6 @@ What the tag says always wins over the folders, and the files are not changed. S
 
 ## Rescanning manually
 
-From the jukebox menu ("Update library") or, from the console, `mpc update`.
+On the jukebox, in Settings → **Music** → **Look for new songs**, or, from the console, `mpc update`.
 
 Next: [09 · Branding](09-branding-theming.en.md).

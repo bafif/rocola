@@ -156,11 +156,11 @@ Otros efectos que un tema puede pedir:
 
 ## Cambiar de tema
 
-En el menú (F10), **«Tema»** pasa al siguiente: Ámbar, Cromo, Neón, Display y los que hayas sumado. Cambia en el
+En Ajustes (mantené F10, o el botón Menú, tres segundos), **«Tema»** pasa al siguiente: Ámbar, Cromo, Neón, Display y los que hayas sumado. Cambia en el
 momento y queda guardado en `/etc/rocola/theme.conf`; en el sistema en vivo dura hasta apagar, y si instalás la
 rocola con un tema elegido, el disco arranca con ése.
 
-Sin nada elegido en el menú, vale `theme` en `/etc/rocola/rocola.toml`, con el nombre de una carpeta de `themes/`
+Sin nada elegido ahí, vale `theme` en `/etc/rocola/rocola.toml`, con el nombre de una carpeta de `themes/`
 (`theme = "neon"`); la variable `ROCOLA_THEME` manda sobre los dos (ver [07](07-rocola-app.md)).
 
 ## Logo

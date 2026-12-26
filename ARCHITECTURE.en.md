@@ -135,7 +135,7 @@ Details: [docs/06-arcade-controls.en.md](docs/06-arcade-controls.en.md).
 - **MPD** handles the library, the queue and playback (lightweight, ideal for i386).
 - **The UI** is an MPD client: it shows covers/lists and "now playing", and sends commands.
 - It renders at the monitor's native resolution (320×240/640×480 on a CRT, or higher on VGA/modern).
-- It speaks Spanish or English: it starts in the system's language (or the one from the "Rocola —
+- It speaks Spanish or English: it starts in the system's language (or the one from the "Rocola in
   English" GRUB entry), and the "Language / Idioma" menu option switches it and saves it in
   `/etc/rocola/language.conf`.
 

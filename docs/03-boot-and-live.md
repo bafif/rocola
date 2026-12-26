@@ -86,7 +86,8 @@ abajo la consola del initramfs (`etc/initramfs-tools/scripts/panic/rocola`).
 En el disco, GRUB anota cada arranque (`/etc/grub.d/06_rocola`) y, cuando la rocola lleva ocho
 segundos en pantalla, `rocola-boot-ok` borra la cuenta. Si dos arranques seguidos no llegaron, porque
 la pantalla quedó negra y alguien la apagó y la prendió, el tercero va en modo seguro. Si con eso
-anda, queda así. Para volver a probar el otro: `grub-editenv /boot/grub/grubenv unset rocola_safe`.
+anda, queda así. Para volver a probar el otro: Ajustes →
+**Tipo de pantalla** → **Automática**, y después apagarla y prenderla.
 
 ## BIOS y UEFI x64
 

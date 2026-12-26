@@ -65,7 +65,7 @@ reciente de pygame hay que probarlo en la ISO.
   artistas y los álbumes son tarjetas de índice, con cuántas canciones tienen; las canciones,
   tarjetas con el título y el artista. ↑/↓ de a una, ←/→ una página entera (de la última vuelve a la
   primera); Atrás sube un nivel y, desde arriba, va a «Reproduciendo». Al recargarse la biblioteca
-  (pendrive, «Actualizar biblioteca») se vuelve al mismo lugar. Seleccionar una canción → si no
+  (pendrive, «Buscar canciones nuevas») se vuelve al mismo lugar. Seleccionar una canción → si no
   suena nada (o está en pausa) la reproduce; si ya suena otra, la suma al final de la cola. Todo
   sale del `listallinfo` que ya se carga: navegar no le pide nada más a MPD.
 - **Reproduciendo**: a la izquierda, un disco de 45 que gira (por reloj: a 45 rpm igual a 50 que a
@@ -114,8 +114,8 @@ La rocola habla español o inglés. Al arrancar usa el idioma guardado en
 English»), y si tampoco, el del sistema: español si el locale (`LANGUAGE`, `LC_ALL`,
 `LC_MESSAGES`, `LANG`) prefiere español, inglés si no. La opción **«Idioma / Language»** del menú
 pasa de uno al otro en el momento y lo guarda en ese archivo (en el pendrive dura hasta reiniciar,
-como todo lo del modo live; en el disco instalado queda). El instalador también lo pregunta y lo
-guarda. Los textos están en `app/rocola/i18n.py`; un test falla si a uno le falta un idioma o si
+como todo lo del modo live; en el disco instalado queda). El disco instalado sigue en el
+idioma que tenía la rocola al instalar; el instalador de consola lo pregunta. Los textos están en `app/rocola/i18n.py`; un test falla si a uno le falta un idioma o si
 aparece un texto de pantalla escrito fuera de ahí.
 
 ## Render y rendimiento

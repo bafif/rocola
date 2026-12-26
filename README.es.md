@@ -25,7 +25,7 @@ Bluetooth, y habla español e inglés.
 ## Por qué Rocola
 
 - **Cuatro temas, cuatro épocas.** Ámbar (fines de los 40), Cromo (mediados de los 50), Neón (los 60 y 70) y Display
-  (los 80) cambian todo lo que se ve; se elige con «Tema», en el menú, y [podés hacer el
+  (los 80) cambian todo lo que se ve; se elige con «Tema», en Ajustes, y [podés hacer el
   tuyo](docs/09-branding-theming.md). [Videos](https://bafif.github.io/rocola/#temas).
 - **Se prueba sin tocar el disco.** El sistema en vivo corre en RAM sobre la imagen de solo lectura del pendrive:
   no se escribe nada en la PC hasta que instalás.
@@ -36,7 +36,7 @@ Bluetooth, y habla español e inglés.
 - **Alcanzan una palanca y un botón.** Los encoders de arcade que se presentan como teclado o como joystick andan a la
   vez, y «Configurar botones» los pide de a uno, en la pantalla.
 - **También monitores de tubo.** Monitores VGA y pantallas de arcade o TV de 15 kHz: el tipo de pantalla se elige en
-  el menú y, si la imagen no se ve, vuelve sola a la anterior. Los 15 kHz dependen de la placa de video y su driver.
+  Ajustes y, si la imagen no se ve, vuelve sola a la anterior. Los 15 kHz dependen de la placa de video y su driver.
 - **Para la casa o para un local.** Con fichas o sin fichas, y con un menú corto para los invitados aparte del del
   dueño.
 - **La música queda.** Precargada en la imagen, o copiada desde un segundo pendrive apenas lo enchufás. En la rocola

@@ -85,7 +85,7 @@ initramfs console below (`etc/initramfs-tools/scripts/panic/rocola`).
 On the disk, GRUB counts each boot (`/etc/grub.d/06_rocola`) and, when the jukebox has been on screen for eight
 seconds, `rocola-boot-ok` clears the count. If two boots in a row did not get there, because the screen stayed black
 and somebody turned it off and on, the third one goes in safe mode. If that works, it stays that way. To try the
-other one again: `grub-editenv /boot/grub/grubenv unset rocola_safe`.
+other one again: Settings → **Type of screen** → **Automatic**, and then turn it off and on.
 
 ## BIOS and UEFI x64
 

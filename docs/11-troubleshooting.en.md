@@ -87,14 +87,14 @@ Adjust the modeline in `display/modelines/`; every tube is a little different.
 
 **A modern monitor looks blurry**
 That is safe mode, which uses the resolution the firmware leaves. To try the normal one again on the disk:
-`grub-editenv /boot/grub/grubenv unset rocola_safe`, and restart.
+Settings → **Type of screen** → **Automatic**, and then turn it off and on.
 
 ## Audio
 
 **No sound at all**
 - `mpc status` to see whether MPD is playing and `mpc outputs` to see its outputs.
 - Check the mixer (`alsamixer`): it may be muted or have the volume at 0.
-- On PCs with several outputs, pick the right one from the menu ("Audio output") or set it in
+- On PCs with several outputs, pick the right one from Settings ("Audio output") or set it in
   `/etc/rocola/audio.conf`. The commands to check it over SSH are in [14](14-audio.en.md).
 
 ## Controls

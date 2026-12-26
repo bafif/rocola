@@ -82,6 +82,6 @@ Lo que dice el tag manda siempre sobre las carpetas, y los archivos no se modifi
 
 ## Re-escanear manualmente
 
-Desde el menú de la rocola ("Actualizar biblioteca") o, por consola, `mpc update`.
+Desde la rocola, en Ajustes → **Música** → **Buscar canciones nuevas**, o, por consola, `mpc update`.
 
 Siguiente: [09 · Branding](09-branding-theming.md).
