@@ -55,7 +55,8 @@ all comes from how long they are held:
 
 ## Setting the buttons up on screen
 
-Settings → **Set up the buttons**, or hold any two buttons for five seconds if none of them answers. The jukebox asks
+Settings → **Set up the buttons**, or hold any two buttons for five seconds if none of them answers. With a stick and
+a single button, as long as nobody has set them up, holding that button for eight seconds is enough. The jukebox asks
 for each control and you press the one that does it; the ones you do not have are skipped. It is saved in
 `/etc/rocola/controls.conf`, which rules over what follows.
 

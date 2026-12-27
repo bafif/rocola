@@ -254,7 +254,6 @@ class QueueScene(ListScene):
     TITLE = "header.queue"
     PARENT = "nowplaying"
     HOLD_S = 1.0
-    wants_hold = True
 
     def __init__(self, app):
         super().__init__(app)

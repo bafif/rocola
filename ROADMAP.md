@@ -12,8 +12,8 @@ Una versión chica, con mejoras de uso que no necesitan esperar a la prueba en u
 
 En la rocola:
 
-- [ ] Todo con una palanca y un solo botón, desde la primera vez que se enchufa y también al instalar.
-- [ ] Fichas que cuentan siempre, aunque la rocola esté en reposo.
+- [x] Todo con una palanca y un solo botón, desde la primera vez que se enchufa y también al instalar.
+- [x] Fichas que cuentan siempre, aunque la rocola esté en reposo.
 - [ ] Más botoneras. Que las que se presentan como un teclado sirvan también para escribir en «Buscar» y
       que las ayudas muestren siempre el botón del gabinete.
 - [ ] Bibliotecas grandes. Copiar colecciones enteras por un USB viejo, comparar la música con el lugar

@@ -85,8 +85,12 @@ class RocolaApp:
     )
     # Any two buttons held this long open «Configurar botones», whatever they are wired to.
     COMBO_S = 5.0
+    # With the controls as they came, a single one held this long does it too: a cabinet with a
+    # stick and one button has no second one to hold.
+    LONE_S = 8.0
     overlay: Overlay | None = None
     _combo_since: float | None = None
+    _combo: tuple = ()  # the buttons that are held
     _told_samples = False
     _import_shown = False  # the sign on screen is the one of a copy in progress
     _offered: list = []
@@ -107,6 +111,7 @@ class RocolaApp:
         self.input = rin.InputManager()
         self.gestures = rin.Gestures()
         self.settings = Settings.load()
+        self.controls = Controls()  # what «Configurar botones» learned
         self.jukebox = Jukebox(self.settings)
         self.watch = system.Watch()
         self.theme: Theme | None = None
@@ -157,7 +162,8 @@ class RocolaApp:
         # Los nombres de tecla de rocola.toml se resuelven con SDL: después de pygame.init().
         self.input.keymap = rin.build_keymap(self.config.keys)
         self.input.buttonmap = rin.build_buttonmap(self.config.buttons)
-        Controls.load().apply(self.input)
+        self.controls = Controls.load()
+        self.controls.apply(self.input)
         if self.input.init_joysticks():
             self.input.device = "buttons"
         self._fit_gestures()
@@ -305,6 +311,8 @@ class RocolaApp:
         changes = self.input.changes(event)
         pressed = any(down for _c, _a, down in changes)
         self._watch_combo(now)
+        if self._took_coin(changes):
+            return
         if pressed or event.type == pygame.KEYDOWN:
             self.dirty = True
             if self._wake():
@@ -328,6 +336,20 @@ class RocolaApp:
             for what in turn(action, now):
                 self.act(what)
 
+    def _took_coin(self, changes) -> bool:
+        """A coin always counts in a venue: also the one that wakes the jukebox, and on a screen
+        where its key would be written. The screens that show or learn the controls are apart."""
+        scene = self.scene
+        raw = hasattr(scene, "control") or hasattr(scene, "record")
+        if raw or not self.settings.venue:
+            return False
+        if not any(action == rin.COIN and down for _c, action, down in changes):
+            return False
+        if self._wake():
+            self.gestures.reset()
+        self.act(rin.COIN)
+        return True
+
     def _typed(self, event) -> bool:
         """A key of a real keyboard, on a screen where one writes."""
         typed = getattr(self.scene, "typed", None)
@@ -346,9 +368,14 @@ class RocolaApp:
             self.scene.handle(action)
 
     def _check_held(self, now: float) -> None:
+        self.gestures.confirming = getattr(self.scene, "wants_hold", False)
         for action in self.gestures.poll(now):
             self.act(action)
-        if self._combo_since is not None and now - self._combo_since >= self.COMBO_S:
+        lone = len(self._combo) == 1
+        if lone and not self._may_be_alone(self._combo):
+            self._combo_since, self._combo = None, ()  # the screen changed under it
+        needed = self.LONE_S if lone else self.COMBO_S
+        if self._combo_since is not None and now - self._combo_since >= needed:
             self._combo_since = None
             self.gestures.reset()
             if self.scene_name() != "wizard":
@@ -358,10 +385,22 @@ class RocolaApp:
             self.dirty = True
 
     def _watch_combo(self, now: float) -> None:
-        if self.input.pressed_buttons() != 2:
-            self._combo_since = None
-        elif self._combo_since is None:
-            self._combo_since = now
+        held = self.input.held_buttons()
+        if len(held) != 2 and not (len(held) == 1 and self._may_be_alone(held)):
+            self._combo_since, self._combo = None, ()
+        elif self._combo_since is None or self._combo != held:
+            self._combo_since, self._combo = now, held
+
+    def _may_be_alone(self, held: tuple) -> bool:
+        """This could be the only button of a board nobody has set up."""
+        scene = self.scene
+        if self.controls.taught() or self.config.buttons or self.config.keys:
+            return False
+        if self.input.action_of(held[0]) in (*rin.DIRECTIONS, rin.COIN):
+            return False
+        if any(hasattr(scene, own) for own in ("control", "record", "typed", "wants_hold")):
+            return False
+        return self._speakers_only or self.scene_name() not in self.OWNER_SCENES
 
     def _board_changed(self, added: bool) -> None:
         """A board was plugged in or out."""
@@ -378,13 +417,14 @@ class RocolaApp:
 
     def _fit_gestures(self) -> None:
         """What a board has no button for goes to the ones it has, held."""
-        manager = self.input
-        self.gestures.one_button = manager.has(rin.SELECT) and not manager.has(rin.BACK)
-        self.gestures.no_menu = manager.has(rin.BACK) and not manager.has(rin.MENU)
+        there = self.controls.taught() or set(self.input.buttonmap.values())
+        self.gestures.one_button = rin.SELECT in there and rin.BACK not in there
+        self.gestures.no_menu = rin.BACK in there and rin.MENU not in there
 
     def learn_controls(self, controls: Controls) -> None:
         """What «Configurar botones» learned: from now on, and for the next start."""
         controls.save()
+        self.controls = controls
         self.input.keymap = rin.build_keymap(self.config.keys)
         self.input.buttonmap = rin.build_buttonmap(self.config.buttons)
         controls.apply(self.input)

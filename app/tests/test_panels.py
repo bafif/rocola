@@ -290,6 +290,85 @@ def test_setting_up_a_stick_wired_backwards_and_one_button(app):
     assert settings.Controls.load().buttons == {11: rin.SELECT}
 
 
+def teach_one_button(app, press):
+    """The wizard with a stick and one control; what is not there is skipped by waiting."""
+    for x, y in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        stick(app, x=x, y=y)
+    press(0.1)
+    while app.scene_name() == "wizard":
+        app.clock_.now += 1
+        app._draw()
+
+
+@pytest.mark.parametrize("number", [0, 2, 3, 11])
+def test_a_new_board_with_one_button_reaches_the_wizard(app, number):
+    """Whatever the button is wired to, nothing else is needed."""
+    button(app, number, 5.5)
+    assert app.scene_name() != "wizard"
+    button(app, number, 8.5)
+    assert app.scene_name() == "wizard"
+
+
+def test_one_button_held_does_not_reach_the_wizard_once_set_up(app):
+    controls = settings.Controls(buttons={0: rin.SELECT, 1: rin.BACK, 3: rin.MENU})
+    app.learn_controls(controls)
+    button(app, 0, 9)
+    assert app.scene_name() == "library"
+
+
+def test_the_lone_button_does_not_go_around_the_code(app):
+    app.settings.set("code", "0012")
+    button(app, 0, 8.5)
+    assert app.scene_name() == "code"
+
+
+@pytest.mark.parametrize("kind", ["button", "key"])
+def test_a_stick_and_one_control_confirm_what_takes_five_seconds(app, kind):
+    """From a board as it came to the longest question of the installer."""
+
+    def press(seconds):
+        if kind == "button":
+            button(app, 0, seconds)
+        else:
+            key(app, pygame.K_LCTRL, seconds=seconds)
+
+    press(8.5)
+    assert app.scene_name() == "wizard"
+    teach_one_button(app, press)
+    assert app.gestures.one_button
+    app.set_scene("library")
+    press(5.2)
+    assert app.scene_name() == "owner"
+    done = []
+    app.ask_hold("Disco", ["?"], 5.0, lambda: done.append(1), "owner", "legend.hold_off")
+    press(4.0)
+    assert not done
+    app.ask_hold("Disco", ["?"], 5.0, lambda: done.append(1), "owner", "legend.hold_off")
+    press(5.5)
+    assert done == [1]
+
+
+def test_a_coin_counts_although_the_jukebox_was_idle(app):
+    app.settings.use = "local"
+    app._resume = "library"  # it went to now playing by itself
+    app.set_scene("nowplaying")
+    key(app, pygame.K_5, "5")
+    assert app.jukebox.credits == 1 and app.scene_name() == "library"
+    app.attract = True
+    key(app, pygame.K_5, "5")
+    assert app.jukebox.credits == 2 and not app.attract
+
+
+def test_a_coin_is_not_written_where_one_types(app):
+    app.settings.use = "local"
+    app.set_scene("search")
+    key(app, pygame.K_5, "5")
+    assert app.jukebox.credits == 1 and app.scene.text == ""
+    app.settings.use = "home"
+    key(app, pygame.K_5, "5")
+    assert app.scene.text == "5"
+
+
 def test_leaving_the_wizard_untouched_changes_nothing(app):
     app.set_scene("wizard")
     for _ in range(12):

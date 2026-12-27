@@ -157,6 +157,12 @@ class Controls:
         kind, _joy, number, side = control
         return (kind, number, side) in self.stick
 
+    def taught(self) -> set[str]:
+        """What the board's buttons do, or the keys of an encoder that sends keys; empty when
+        nobody set them up."""
+        found = {*self.buttons.values(), *self.keys.values()}
+        return found - set(rin.DIRECTIONS)
+
     def save(self, path: Path | None = None) -> bool:
         lines = ["# Written by the jukebox (Configurar botones / Set up the buttons)."]
         lines += [f"button {n}={a}" for n, a in sorted(self.buttons.items())]

@@ -151,8 +151,8 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "Buttons not doing what they say?",
     },
     "notice.board_detail": {
-        "es": "Mantené dos cualesquiera 5 segundos para configurarlos",
-        "en": "Hold any two for 5 seconds to set them up",
+        "es": "Mantené dos 5 segundos, o uno solo 8, para configurarlos",
+        "en": "Hold two for 5 seconds, or just one for 8, to set them up",
     },
     "notice.off_failed": {"es": "No pude apagar: {detail}", "en": "I could not turn off: {detail}"},
     # The queue

@@ -189,9 +189,13 @@ class InputManager:
         """The action an event starts, or None (a release, a control that does nothing)."""
         return next((action for _c, action, pressed in self.changes(event) if pressed), None)
 
-    def pressed_buttons(self) -> int:
-        """How many buttons or keys (not the stick) are down now."""
-        return sum(1 for control in self._down if control[0] in ("button", "key"))
+    def held_buttons(self) -> tuple:
+        """The buttons and keys (not the stick) that are down now."""
+        return tuple(control for control in self._down if control[0] in ("button", "key"))
+
+    def action_of(self, held: tuple) -> str | None:
+        """What a control that is down does."""
+        return self._down.get(held)
 
     def has(self, action: str) -> bool:
         """Some button of the board does `action`."""
@@ -225,6 +229,7 @@ class Gestures:
     def __init__(self) -> None:
         self.one_button = False
         self.no_menu = False
+        self.confirming = False  # the screen asks to hold Choose: that is all it means there
         self._held: dict[str, float] = {}  # action -> when it went down
         self._fired: dict[str, int] = {}  # directions: how many times it repeated
         self._due: dict[str, float] = {}
@@ -284,6 +289,8 @@ class Gestures:
             (MENU, self.OWNER_S, OWNER),
             *((action, self.ONE_BUTTON_OWNER_S, OWNER) for action in self._stretched()),
         ):
+            if self.confirming and action == SELECT:
+                continue
             if action in self._held and now - self._held[action] >= seconds:
                 del self._held[action]  # done: letting go does nothing more
                 out.append(does)

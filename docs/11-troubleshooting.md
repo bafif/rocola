@@ -103,7 +103,7 @@ Ajustes → **Tipo de pantalla** → **Automática**, y después apagarla y pren
 
 **Los botones no responden / hacen otra cosa**
 - Mirá si el encoder está en modo teclado o joystick; ambos deberían andar (ver [06](06-arcade-controls.md)).
-- Mantené dos botones cualesquiera cinco segundos: se abre «Configurar botones», que los pide de a uno.
+- Mantené dos botones cualesquiera cinco segundos, u ocho si hay uno solo: se abre «Configurar botones», que los pide de a uno.
 
 ## Música
 

@@ -56,7 +56,8 @@ anda, y todo sale de cuánto se mantiene:
 ## Configurar los botones desde la pantalla
 
 Ajustes → **Configurar botones**, o mantener dos botones cualesquiera cinco segundos si ninguno
-responde. La rocola va pidiendo cada control y se aprieta el que corresponde; los que no hay se
+responde. Con una palanca y un solo botón, mientras nadie los haya configurado, alcanza con mantener ese
+botón ocho segundos. La rocola va pidiendo cada control y se aprieta el que corresponde; los que no hay se
 saltean. Se guarda en `/etc/rocola/controls.conf`, que manda sobre lo que sigue.
 
 ## Cambiarlos en un archivo

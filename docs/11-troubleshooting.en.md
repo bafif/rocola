@@ -104,7 +104,7 @@ Settings → **Type of screen** → **Automatic**, and then turn it off and on.
 **The buttons don't respond / do something else**
 - Check whether the encoder is in keyboard or joystick mode; both should work (see
   [06](06-arcade-controls.en.md)).
-- Hold any two buttons for five seconds: "Set up the buttons" opens and asks for them one by one.
+- Hold any two buttons for five seconds, or eight if there is only one: "Set up the buttons" opens and asks for them one by one.
 
 ## Music
 

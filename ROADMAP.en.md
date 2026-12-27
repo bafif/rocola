@@ -12,9 +12,9 @@ A small one, with things that make it better to use and need not wait for the te
 
 In the jukebox:
 
-- [ ] Everything with a stick and a single button, from the first time it is plugged in and when
+- [x] Everything with a stick and a single button, from the first time it is plugged in and when
       installing too.
-- [ ] Coins that always count, even when the jukebox is idle.
+- [x] Coins that always count, even when the jukebox is idle.
 - [ ] More button boards. The ones that act as a keyboard should also be able to write in “Search”, and
       the hints should always show the cabinet's button.
 - [ ] Large libraries. Copying whole collections over an old USB port, comparing the music with the room
