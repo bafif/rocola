@@ -70,7 +70,8 @@ Resultado: `out/rocola-i386.img`, ISO híbrida booteable por BIOS y por UEFI x64
 ## Publicar una versión
 
 Una versión de GitHub tiene tres archivos: la imagen, `Rocola.exe` y `SHA256SUMS.txt`, con la suma de
-los dos primeros. El número va en `app/rocola/__init__.py`, y se cambia antes de armar la imagen.
+los dos primeros. El número va en
+`app/rocola/__init__.py`, `app/pyproject.toml` y `desktop/rocola_pc.py`, y se cambia antes de armar la imagen.
 
 1. `make release VERSION=vX.Y.Z` copia la imagen como `out/release/rocola-i386-<versión>.iso` y
    escribe su `SHA256SUMS.txt`. La extensión `.iso` es para que Windows, Rufus y Ventoy la reconozcan;

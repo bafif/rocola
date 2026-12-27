@@ -71,7 +71,8 @@ in `os/`, `app/`, `installer/` or `display/`, run `make rootfs` before `make ima
 ## Publishing a release
 
 A GitHub release has three files: the image, `Rocola.exe` and `SHA256SUMS.txt`, with the sums of the
-other two. The number lives in `app/rocola/__init__.py`, and it is changed before building the image.
+other two. The number lives in `app/rocola/__init__.py`, `app/pyproject.toml` and
+`desktop/rocola_pc.py`, and it is changed before building the image.
 
 1. `make release VERSION=vX.Y.Z` copies the image as `out/release/rocola-i386-<version>.iso` and writes
    its `SHA256SUMS.txt`. The `.iso` extension is so Windows, Rufus and Ventoy recognize it; the content is
