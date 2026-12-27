@@ -20,6 +20,10 @@ IMG ?= $(OUT)/rocola-$(ARCH).img
 ROOTFS_TAR ?= $(OUT)/rootfs.tar
 RELEASE_DIR ?= $(OUT)/release
 
+# Cada build deja sin nombre las capas del anterior y Podman no las borra solo: se acumulan hasta llenar el disco.
+# Las de menos de un día quedan, porque sirven de caché y pueden ser de un build en curso.
+PRUNE_LAYERS = podman image prune -f --filter until=24h >/dev/null || true
+
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -36,6 +40,7 @@ MUSIC_IGNORE = $(if $(WITH_MUSIC),--ignorefile $(OUT)/with-music.ignore)
 rootfs: | $(OUT) ## Construye la imagen de contenedor del SO (Podman); WITH_MUSIC=1 suma tu música
 	grep -v 'rootfs-overlay/opt/rocola/music' .containerignore > $(OUT)/with-music.ignore
 	podman build --platform linux/386 -t $(OS_IMAGE) $(MUSIC_IGNORE) -f os/Containerfile .
+	$(PRUNE_LAYERS)
 
 # Asegura que la imagen del SO exista, SIN forzar un rebuild en cada `make image`.
 # (Si `export`/`image` dependieran del target `rootfs`, se reconstruiría la imagen
@@ -60,6 +65,7 @@ export: ensure-os ## Exporta el rootfs de la imagen del SO a un tar
 .PHONY: image
 image: export ## Arma la imagen booteable rocola-i386.img (híbrida BIOS+UEFI)
 	podman build -t rocola-builder -f image/Containerfile.builder image/
+	$(PRUNE_LAYERS)
 	cid=$$(podman create rocola-builder /usr/local/bin/build-image.sh /work/rootfs.tar /work/rocola-$(ARCH).img); \
 	trap 'podman rm -f $$cid >/dev/null' EXIT; \
 	podman cp $(ROOTFS_TAR) $$cid:/work/rootfs.tar && \
