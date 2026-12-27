@@ -40,7 +40,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 WINDOWS = os.name == "nt"
 RELEASES = "https://api.github.com/repos/bafif/rocola/releases?per_page=10"
 SECTOR = 512
