@@ -36,6 +36,11 @@ not replace looking at them, and it does not cover the sound, sticks with music 
 `make qemu-test` runs in a container that brings QEMU and mounts nothing. On a slow or very busy PC, raise the wait with
 `QEMU_TIMEOUT=420`. `image/qemu-test.py` runs on its own and uses your system's QEMU.
 
+If something fails, the log has the reason, the last picture in base64 (paste it into `base64 -d > picture.png`) and the
+last messages of the console. With `QEMU_FALLBACK=1`, what fails with KVM is tried again with the machine's own
+processor and then without KVM, which is slower: that tells a problem of the image from one of the machine that tries it.
+That is how GitHub runs it.
+
 To look at something by hand:
 
 ```bash

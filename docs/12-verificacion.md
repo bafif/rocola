@@ -36,6 +36,11 @@ reemplaza mirarlas, y no cubre el sonido, los pendrives con música ni actualiza
 `make qemu-test` corre en un contenedor que trae QEMU y no monta nada. En una PC lenta o muy cargada, subile el tiempo de
 espera con `QEMU_TIMEOUT=420`. `image/qemu-test.py` corre suelto y usa el QEMU de tu sistema.
 
+Si algo falla, el registro trae el motivo, la última captura en base64 (se pega en `base64 -d > captura.png`) y los
+últimos mensajes de la consola. Con `QEMU_FALLBACK=1`, lo que falla con KVM se repite con el procesador real de la
+máquina y después sin KVM, que es más lento: así se distingue un problema de la imagen de uno de la máquina que la
+prueba. GitHub la corre de esa forma.
+
 Para mirar algo a mano:
 
 ```bash

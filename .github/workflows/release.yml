@@ -65,7 +65,7 @@ jobs:
   image:
     needs: [tests, version, exe]
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     permissions:
       contents: write
       actions: read
@@ -80,9 +80,10 @@ jobs:
       - name: KVM for the simulated PC
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+          grep -m1 'model name' /proc/cpuinfo
           df -h /
       - name: Boot it and install it in a simulated PC
-        run: make qemu-test QEMU_TIMEOUT=420
+        run: make qemu-test QEMU_TIMEOUT=420 QEMU_FALLBACK=1
       - name: Publish it as the latest release
         env:
           GH_TOKEN: ${{ github.token }}

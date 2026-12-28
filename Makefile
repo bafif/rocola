@@ -75,7 +75,7 @@ image: export ## Arma la imagen booteable rocola-i386.img (híbrida BIOS+UEFI)
 # Corre en un contenedor que no monta nada. Mientras anda, `podman cp <contenedor>:/work/out/. <carpeta>` saca las
 # capturas y los registros del momento.
 QEMU_TIMEOUT ?= 180
-QEMU_TEST = qemu-test.py --out /work/out --image /work/rocola.img --timeout $(QEMU_TIMEOUT)
+QEMU_TEST = qemu-test.py --out /work/out --image /work/rocola.img --timeout $(QEMU_TIMEOUT) $(if $(QEMU_FALLBACK),--fallback)
 .PHONY: qemu-test
 qemu-test: ## Prueba la imagen en una PC simulada: arranca por BIOS, UEFI y modo seguro, instala y arranca el disco
 	podman build -t rocola-qemu -f image/Containerfile.qemu image/

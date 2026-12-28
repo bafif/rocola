@@ -14,13 +14,20 @@ and a text console, and lets lamps and notices move. Every step leaves its pictu
 The installer runs through rocola-selftest (docs/12), with the kernel handed over by QEMU so that
 its arguments do not have to be typed in GRUB; booting the disk afterwards does go through GRUB.
 
+When something fails, the log itself carries what is needed to look into it from afar: why the PC
+stopped, its last picture as text (paste it into `base64 -d > picture.png`) and what the console
+says when the image boots showing its messages.
+
 Needs QEMU, OVMF for UEFI, and Python 3.9 or later. Uses KVM if it is there; without it, everything
-takes several times longer (raise --timeout). Exit code: 0 if it went well, 1 if not.
+takes several times longer. With --fallback, what fails with KVM is tried again with KVM and this
+machine's own processor, and then without KVM: KVM inside a rented machine can fail for reasons
+that are not the image's. Exit code: 0 if it went well, 1 if not.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -45,6 +52,17 @@ OVMF = [  # code, variables: each distribution keeps them in a place of its own
 
 class Failed(Exception):
     pass
+
+
+WAYS = {  # how QEMU runs the processor
+    "KVM": ["-accel", "kvm"],
+    "KVM and this processor": ["-accel", "kvm", "-cpu", "host"],
+    "no KVM": ["-accel", "tcg"],
+}
+
+
+def has_kvm() -> bool:
+    return os.access("/dev/kvm", os.R_OK | os.W_OK)
 
 
 def say(text: str) -> None:
@@ -94,15 +112,14 @@ def take_out(image: Path, inside: str, to: Path) -> Path:
 
 
 class Machine:
-    def __init__(self, work: Path, out: Path, firmware: str, extra: list[str]):
+    def __init__(self, work: Path, out: Path, firmware: str, way: str, extra: list[str]):
         self.out = out
         self.socket = work / "qmp"
         self.serial = work / "serial.log"
         self.serial.write_text("")
         self.socket.unlink(missing_ok=True)
-        fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
         args = ["qemu-system-x86_64", "-m", "2048", "-smp", "2", "-display", "none", "-no-reboot"]
-        args += ["-accel", "kvm"] if fast else ["-accel", "tcg"]
+        args += WAYS[way]
         args += ["-qmp", f"unix:{self.socket},server=on,wait=off", "-serial", f"file:{self.serial}"]
         args += ["-nic", "user,model=e1000,restrict=on"]  # a network card, and no way out
         if firmware == "uefi":
@@ -114,6 +131,7 @@ class Machine:
             args += ["-drive", f"if=pflash,format=raw,file={work / 'vars.fd'}"]
         self.process = subprocess.Popen([*args, *extra])
         self.talk = None
+        self.reason = ""
 
     def __enter__(self) -> Machine:
         for _ in range(100):
@@ -142,14 +160,33 @@ class Machine:
                 self.process.kill()
 
     def ask(self, what: str, **given):
-        self.talk.write(json.dumps({"execute": what, "arguments": given}) + "\n")
-        self.talk.flush()
-        while True:
-            said = json.loads(self.talk.readline() or '{"error": "QEMU closed"}')
-            if "error" in said:
-                raise Failed(f"{what}: {said['error']}")
-            if "return" in said:
-                return said["return"]
+        try:
+            self.talk.write(json.dumps({"execute": what, "arguments": given}) + "\n")
+            self.talk.flush()
+            while line := self.talk.readline():
+                said = json.loads(line)
+                if "error" in said:
+                    raise Failed(f"{what}: {said['error']}")
+                if "return" in said:
+                    return said["return"]
+                self.note(said)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        raise Failed(self.why_off())
+
+    def note(self, said: dict) -> None:
+        if said.get("event") == "SHUTDOWN":
+            self.reason = said["data"].get("reason", "")
+
+    def why_off(self) -> str:
+        """The PC is gone: a restart ends QEMU too (-no-reboot), and it is not the same thing."""
+        try:
+            for line in self.talk:
+                self.note(json.loads(line))
+        except (OSError, ValueError):
+            pass
+        what = "restarted" if "reset" in self.reason else "turned itself off"
+        return f"the PC {what} ({self.reason or 'QEMU ended'})"
 
     def press(self, *keys: str) -> None:
         for key in keys:
@@ -181,7 +218,7 @@ def wait_open(pc: Machine, name: str, timeout: float) -> None:
     while time.monotonic() - start < timeout:
         time.sleep(3)
         if pc.off():
-            raise Failed("the PC turned itself off")
+            raise Failed(pc.why_off())
         before = pc.picture(name)
         if before.count(0) > len(before) * 0.8:
             continue  # black, or the boot menu: a key there would stop its countdown
@@ -194,7 +231,11 @@ def wait_open(pc: Machine, name: str, timeout: float) -> None:
         if changed(before, menu) > 0.2 and changed(before, after) < changed(before, menu) / 2:
             say(f"open and answering after about {time.monotonic() - start:.0f} s")
             return
-    raise Failed(f"the jukebox did not open in {timeout:.0f} s (look at {pc.out / name}.png)")
+    disks = pc.ask("query-blockstats")
+    read = max((disk["stats"]["rd_bytes"] for disk in disks), default=0) >> 20
+    raise Failed(
+        f"the jukebox did not open in {timeout:.0f} s, with {read} MB read (look at {name}.png)"
+    )
 
 
 # --- what gets tried -----------------------------------------------------------------------------
@@ -210,9 +251,48 @@ def stick(image: Path) -> list[str]:
     ]
 
 
+def console(args, work: Path) -> None:
+    """Boots the image with its messages on the serial port and says the last ones."""
+    kernel = take_out(args.image, "live/vmlinuz", work / "vmlinuz")
+    initrd = take_out(args.image, "live/initrd.img", work / "initrd.img")
+    line = "boot=live components modprobe.blacklist=amdgpu rocola.noui ignore_loglevel"
+    line += " earlyprintk=serial,ttyS0,115200 console=tty0 console=ttyS0,115200"
+    boot = ["-cdrom", str(args.image), "-kernel", str(kernel), "-initrd", str(initrd)]
+    with Machine(work, args.out, "bios", args.way, [*boot, "-append", line]) as pc:
+        end = time.monotonic() + (150 if args.way == "no KVM" else 60)
+        while not pc.off() and time.monotonic() < end:
+            time.sleep(1)
+        ending = pc.why_off() if pc.off() else "the PC was still on"
+        said = pc.serial.read_text(errors="replace")
+    (args.out / "console.log").write_text(said)
+    say(f"console, booting without the menu ({ending}):")
+    for text in [line for line in said.splitlines() if line.strip()][-60:]:
+        print("  | " + "".join(c for c in text if c.isprintable())[:200])
+
+
+def explain(args, work: Path, since: float) -> None:
+    """What there is to know about a failure, in the log."""
+    pictures = [p for p in args.out.glob("*.png") if p.stat().st_mtime >= since]
+    if pictures:
+        last = max(pictures, key=lambda p: p.stat().st_mtime)
+        say(f"last picture, {last.name}, in base64:")
+        text = base64.b64encode(last.read_bytes()).decode()
+        for at in range(0, len(text), 8000):
+            print(text[at : at + 8000])
+    log = args.out / "install.log"
+    if log.exists() and log.stat().st_mtime >= since:
+        say("the end of install.log:")
+        for text in log.read_text(errors="replace").splitlines()[-40:]:
+            print("  | " + "".join(c for c in text if c.isprintable())[:200])
+    try:
+        console(args, work)
+    except Failed as problem:
+        say(f"no console either: {problem}")
+
+
 def live(args, work: Path) -> None:
     say(f"booting the image ({args.firmware}{', safe mode' if args.key == 'safe' else ''})")
-    with Machine(work, args.out, args.firmware, stick(args.image)) as pc:
+    with Machine(work, args.out, args.firmware, args.way, stick(args.image)) as pc:
         if args.key == "safe":
             time.sleep(4)
             pc.press("down", "down", "ret")  # third entry: «If the screen stays black»
@@ -234,7 +314,7 @@ def install(args, work: Path) -> None:
     line += " rocola.selftest rocola.selftest.target=/dev/sda"
     boot = ["-cdrom", str(args.image), "-kernel", str(kernel), "-initrd", str(initrd)]
     say("installing on an empty 16 GB disk")
-    with Machine(work, args.out, "bios", [*drive, *boot, "-append", line]) as pc:
+    with Machine(work, args.out, "bios", args.way, [*drive, *boot, "-append", line]) as pc:
         end = time.monotonic() + args.timeout * 2
         while not pc.off() and time.monotonic() < end:
             time.sleep(2)
@@ -243,7 +323,7 @@ def install(args, work: Path) -> None:
     if "SELFTEST_RESULT: OK" not in said:
         raise Failed(f"the installer did not finish well (look at {args.out / 'install.log'})")
     say(f"installed; booting that disk on its own ({args.firmware})")
-    with Machine(work, args.out, args.firmware, drive) as pc:
+    with Machine(work, args.out, args.firmware, args.way, drive) as pc:
         wait_open(pc, f"installed-{args.firmware}", args.timeout)
 
 
@@ -255,20 +335,37 @@ def main() -> int:
     parser.add_argument("--firmware", choices=["bios", "uefi"], default="bios")
     parser.add_argument("--key", choices=["safe"], help="live: the safe mode of the menu")
     parser.add_argument("--keep", type=Path, metavar="DISK", help="install: leave the disk here")
-    parser.add_argument("--timeout", type=float, default=180, help="seconds for each boot")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=180,
+        help="seconds for each boot; three times as much without KVM",
+    )
+    parser.add_argument(
+        "--fallback", action="store_true", help="what fails with KVM is tried again without it"
+    )
     args = parser.parse_args()
     args.image, args.out = args.image.resolve(), args.out.resolve()
     if not args.image.is_file():
         parser.error(f"{args.image} does not exist (make image)")
     args.out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="work-", dir=args.out) as work:
-        try:
-            {"live": live, "install": install}[args.what](args, Path(work))
-        except Failed as problem:
-            say(f"FAILED: {problem}")
-            return 1
-    say(f"OK. Pictures in {args.out}")
-    return 0
+    ways = ["no KVM"] if not has_kvm() else list(WAYS) if args.fallback else ["KVM"]
+    wait = args.timeout
+    for args.way in ways:
+        args.timeout = wait * 3 if args.way == "no KVM" else wait
+        since = time.time()
+        with tempfile.TemporaryDirectory(prefix="work-", dir=args.out) as work:
+            try:
+                {"live": live, "install": install}[args.what](args, Path(work))
+            except Failed as problem:
+                say(f"FAILED ({args.way}): {problem}")
+                explain(args, Path(work), since)
+                continue
+        if args.way != ways[0]:
+            say(f"it failed with {ways[0]} and went well with {args.way}: the reason is above")
+        say(f"OK. Pictures in {args.out}")
+        return 0
+    return 1
 
 
 if __name__ == "__main__":
