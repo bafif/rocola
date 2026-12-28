@@ -18,20 +18,23 @@ make theme-check   # contrast, accented letters and files of every theme
 The app's tests also check that every on-screen text is in both languages, that every document has
 its pair in the other language and that there are no broken links. CI (`.github/workflows/ci.yml`)
 runs all of that but `make theme-check`, plus shellcheck on the scripts, on every push to `main` and every pull
-request; the program is tested on Linux and on Windows. The image isn't built in CI: it's heavy, and it's built by
-hand.
+request; the program is tested on Linux and on Windows. On `main`, the image is also built and tried in QEMU before it is
+published ([02](02-build-pipeline.en.md)).
 
 ## Trying the image in QEMU
 
 ```bash
 make rootfs && make image
-make qemu-test                                   # the image, via BIOS and UEFI, and installing on an empty disk
+make qemu-test                                   # everything: BIOS, UEFI and safe mode, and installing on an empty disk
 image/qemu-test.py live --firmware uefi          # just one thing; with --key safe, the safe mode
 image/qemu-test.py install --firmware bios       # installs and boots from that disk alone
 ```
 
 The test boots the image, waits for the jukebox to open and answer a key, and leaves the pictures in `out/qemu/`. It does
 not replace looking at them, and it does not cover the sound, sticks with music or updating.
+
+`make qemu-test` runs in a container that brings QEMU and mounts nothing. On a slow or very busy PC, raise the wait with
+`QEMU_TIMEOUT=420`. `image/qemu-test.py` runs on its own and uses your system's QEMU.
 
 To look at something by hand:
 

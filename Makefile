@@ -2,7 +2,7 @@
 # Uso rápido:
 #   make rootfs     # construye la imagen de contenedor del SO (Podman, FROM i386/debian:bookworm)
 #   make image      # rootfs -> out/rocola-i386.img (booteable BIOS + UEFI x64)
-#   make release VERSION=vX.Y.Z   # empaqueta el .iso + checksum para subir a un Release
+#   make release VERSION=vX.Y.Z   # copia la imagen como .iso, con su checksum
 #   make flash DEV=/dev/sdX   # escribe la imagen al pendrive (¡destructivo!)
 #   make app-run    # corre la UI de la rocola localmente (dev)
 #   make app-test   # tests de la app (pytest, con uv)
@@ -72,14 +72,23 @@ image: export ## Arma la imagen booteable rocola-i386.img (híbrida BIOS+UEFI)
 	podman start -a $$cid && \
 	podman cp $$cid:/work/rocola-$(ARCH).img $(OUT)/rocola-$(ARCH).img
 
+# Corre en un contenedor que no monta nada. Mientras anda, `podman cp <contenedor>:/work/out/. <carpeta>` saca las
+# capturas y los registros del momento.
+QEMU_TIMEOUT ?= 180
+QEMU_TEST = qemu-test.py --out /work/out --image /work/rocola.img --timeout $(QEMU_TIMEOUT)
 .PHONY: qemu-test
-qemu-test: ## Prueba la imagen en QEMU, de a una: arranca por BIOS y UEFI, instala y arranca el disco
-	image/qemu-test.py live --image "$(IMG)" --out "$(OUT)/qemu"
-	image/qemu-test.py live --image "$(IMG)" --out "$(OUT)/qemu" --firmware uefi
-	image/qemu-test.py install --image "$(IMG)" --out "$(OUT)/qemu"
+qemu-test: ## Prueba la imagen en una PC simulada: arranca por BIOS, UEFI y modo seguro, instala y arranca el disco
+	podman build -t rocola-qemu -f image/Containerfile.qemu image/
+	mkdir -p "$(OUT)/qemu"
+	cid=$$(podman create $(if $(wildcard /dev/kvm),--device /dev/kvm) rocola-qemu bash -ec ' \
+		$(QEMU_TEST) live; $(QEMU_TEST) --firmware uefi live; $(QEMU_TEST) --key safe live; \
+		$(QEMU_TEST) install; $(QEMU_TEST) --firmware uefi install'); \
+	trap 'podman container rm -f $$cid >/dev/null' EXIT; \
+	podman cp "$(IMG)" $$cid:/work/rocola.img && \
+	{ ok=0; podman start -a $$cid || ok=$$?; podman cp $$cid:/work/out/. "$(OUT)/qemu/"; exit $$ok; }
 
 .PHONY: release
-release: ## Empaqueta el .iso + checksum para subir a un Release: make release VERSION=vX.Y.Z
+release: ## Copia la imagen como .iso, con su checksum: make release VERSION=vX.Y.Z
 	@test -n "$(VERSION)" || { echo "ERROR: pasá VERSION=vX.Y.Z"; exit 1; }
 	@test -f "$(IMG)" || { echo "ERROR: no existe $(IMG); corré 'make image' primero"; exit 1; }
 	image/package-release.sh "$(IMG)" "$(VERSION)" "$(RELEASE_DIR)"

@@ -1,0 +1,9 @@
+# The simulated PC that `make qemu-test` runs in: QEMU, OVMF for UEFI, and the test. It mounts
+# nothing: the image goes in and the pictures and logs come out with `podman cp`.
+FROM docker.io/library/debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends python3 qemu-system-x86 ovmf
+
+COPY qemu-test.py /usr/local/bin/qemu-test.py
+RUN mkdir -p /work/out
+WORKDIR /work

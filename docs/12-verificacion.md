@@ -18,20 +18,23 @@ make theme-check   # contraste, letras con tilde y archivos de cada tema
 Los tests de la app también revisan que cada texto de pantalla esté en los dos idiomas, que cada
 documento tenga su par en el otro idioma y que no haya enlaces rotos. El CI
 (`.github/workflows/ci.yml`) corre todo eso menos `make theme-check`, más shellcheck sobre los scripts, en cada push a
-`main` y en cada pull request; el programa se prueba en Linux y en Windows. La imagen no se arma en el CI: es pesada y se
-arma a mano.
+`main` y en cada pull request; el programa se prueba en Linux y en Windows. En `main`, además, se arma la imagen y se la
+prueba en QEMU antes de publicarla ([02](02-build-pipeline.md)).
 
 ## Probar la imagen en QEMU
 
 ```bash
 make rootfs && make image
-make qemu-test                                   # la imagen, por BIOS y por UEFI, y la instalación en un disco vacío
+make qemu-test                                   # todo: por BIOS, UEFI y modo seguro, e instalar en un disco vacío
 image/qemu-test.py live --firmware uefi          # una sola cosa; con --key safe, el modo seguro
 image/qemu-test.py install --firmware bios       # instala y arranca solo desde ese disco
 ```
 
 La prueba arranca la imagen, espera a que la rocola abra y conteste a una tecla, y deja las capturas en `out/qemu/`. No
 reemplaza mirarlas, y no cubre el sonido, los pendrives con música ni actualizar.
+
+`make qemu-test` corre en un contenedor que trae QEMU y no monta nada. En una PC lenta o muy cargada, subile el tiempo de
+espera con `QEMU_TIMEOUT=420`. `image/qemu-test.py` corre suelto y usa el QEMU de tu sistema.
 
 Para mirar algo a mano:
 
