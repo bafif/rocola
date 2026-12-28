@@ -22,7 +22,8 @@ Type=oneshot
 ExecStart=/usr/local/bin/rocola-selftest
 StandardOutput=journal+console
 StandardError=journal+console
-TimeoutStartSec=900
+# Sin tope: sin KVM tarda más de quince minutos, y systemd lo cortaba en silencio. El límite lo pone quien prueba.
+TimeoutStartSec=infinity
 
 [Install]
 WantedBy=multi-user.target
