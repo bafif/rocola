@@ -54,7 +54,7 @@ Hace falta un pendrive de 1 GB o más (**se borra entero**).
 
 La guía está en [El programa para Windows y Linux](docs/15-programa-pc.md).
 
-**Con otra herramienta.** Bajá `rocola-i386-<versión>.iso` y su `SHA256SUMS.txt` de la misma página y grabalo con
+**Con otra herramienta.** Bajá `rocola-i386.iso` y su `SHA256SUMS.txt` de la misma página y grabalo con
 [Rufus en modo DD](docs/13-rufus-windows.md), Ventoy, balenaEtcher o `dd`: los pasos de cada una están en
 [Grabar el pendrive](docs/10-flashing-usb.md).
 

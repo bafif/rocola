@@ -1,11 +1,10 @@
 # Lint and tests for the jukebox app and the shell scripts of the OS image. The app's
 # tests also check the docs: every document in Spanish and English, no broken links.
-# Building the ISO itself (make image) is heavy and stays a local/manual step.
+# On main it runs as part of release.yml, which also builds the ISO and tries it.
 name: ci
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
 
 permissions:

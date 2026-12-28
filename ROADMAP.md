@@ -6,9 +6,9 @@ Rocola está en beta. Este es el orden de lo que sigue y por qué. Lo que ya sal
 [notas de cada versión](https://github.com/bafif/rocola/releases), y lo que se probó, en
 [Verificación](docs/12-verificacion.md).
 
-## La próxima versión
+## Lo que sigue
 
-Una versión chica, con mejoras de uso que no necesitan esperar a la prueba en una PC de verdad.
+Mejoras de uso. Cada una sale apenas está: lo que se baja es siempre lo último de `main`.
 
 En la rocola:
 

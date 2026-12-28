@@ -70,24 +70,27 @@ in `os/`, `app/`, `installer/` or `display/`, run `make rootfs` before `make ima
 
 ## Publishing a release
 
-A GitHub release has three files: the image, `Rocola.exe` and `SHA256SUMS.txt`, with the sums of the
-other two. The number lives in `app/rocola/__init__.py`, `app/pyproject.toml` and
-`desktop/rocola_pc.py`, and it is changed before building the image.
+There is nothing to do by hand: what people download is always the latest of `main`. On every change, GitHub
+(`.github/workflows/release.yml`):
 
-1. `make release VERSION=vX.Y.Z` copies the image as `out/release/rocola-i386-<version>.iso` and writes
-   its `SHA256SUMS.txt`. The `.iso` extension is so Windows, Rufus and Ventoy recognize it; the content is
-   the same `.img`.
-2. GitHub's `desktop` workflow (`.github/workflows/desktop.yml`) builds `Rocola.exe`. It is run by hand on
-   the commit of the release.
-3. Download `Rocola.exe` next to the image and redo the sums in that folder:
+1. runs the tests (`ci.yml`);
+2. builds `Rocola.exe` (`desktop.yml`) and the image, with `make rootfs` and `make image`;
+3. tries the image on a simulated PC, with `make qemu-test`;
+4. publishes the release with the image, `Rocola.exe` and `SHA256SUMS.txt`, which has the sums of both.
 
-   ```bash
-   sha256sum rocola-i386-*.iso Rocola.exe > SHA256SUMS.txt
-   ```
+If a test fails nothing is published, and the previous release stays. A change that does not touch the downloads, such as
+one to the docs or the site, only runs the tests. If another change comes in meanwhile, the newest one is the one that
+goes on.
 
-4. Create the release on GitHub with its notes and the three files.
-5. Only then push to `main` the change to `landing/` with the new link. The page publishes itself on every
-   change, and its download button names the release.
+The image is always called `rocola-i386.iso`. That is why the button on the site, which points at
+`releases/latest/download/rocola-i386.iso`, never has to be touched. The `.iso` extension is so Windows, Rufus and Ventoy
+recognize it; the content is the same `.img`.
+
+Of the three numbers of the version, the first two are written by hand with `image/set-version.sh X.Y.0`. The third is how
+many changes `main` has, and GitHub sets it when building. The notes are written by `image/release-notes.sh`.
+
+To build the same thing on your computer: `make rootfs && make image`, and `make release VERSION=vX.Y.Z` copies it to
+`out/release/` with its checksum.
 
 ## Quick check
 

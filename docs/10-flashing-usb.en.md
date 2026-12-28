@@ -6,7 +6,7 @@ How to put the jukebox image on a USB drive. Keep in mind the drive gets wiped c
 
 The image is a **hybrid ISO 9660 (isohybrid)**: the same file boots on **BIOS and UEFI x64**
 and can be written with `dd`, Rufus or balenaEtcher, or copied to Ventoy. `make image` outputs it as
-`out/rocola-i386.img`; the Release publishes it as `rocola-i386-<version>.iso` (same content,
+`out/rocola-i386.img`; the Release publishes it as `rocola-i386.iso` (same content,
 `.iso` extension so Windows/Rufus/Ventoy recognize it without hesitation).
 
 ## Requirements
@@ -35,7 +35,7 @@ Download the `.iso` from the Release and use one of these:
 Verify the download before flashing (PowerShell):
 
 ```powershell
-Get-FileHash rocola-i386-*.iso -Algorithm SHA256   # compare against SHA256SUMS.txt from the Release
+Get-FileHash rocola-i386.iso -Algorithm SHA256   # compare against SHA256SUMS.txt from the Release
 ```
 
 ## Identifying the device

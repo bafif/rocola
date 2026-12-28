@@ -9,7 +9,7 @@ check that the download arrived whole, are in [10 · Flashing the USB drive](10-
 ## The steps
 
 1. **Device**: your USB drive. Double-check which one it is, because it gets completely erased.
-2. **Boot selection**: *Disk or ISO image*, then **SELECT** and choose `rocola-i386-<version>.iso`.
+2. **Boot selection**: *Disk or ISO image*, then **SELECT** and choose `rocola-i386.iso`.
 3. **START**.
 4. *ISOHybrid image detected* shows up. Choose **"Write in DD Image mode"**.
 5. Confirm the erase and wait for it to finish.

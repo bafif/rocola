@@ -55,7 +55,7 @@ music:
 
 The guide is in [The program for Windows and Linux](docs/15-programa-pc.en.md).
 
-**With another tool.** Download `rocola-i386-<version>.iso` and its `SHA256SUMS.txt` from the same page and write it with
+**With another tool.** Download `rocola-i386.iso` and its `SHA256SUMS.txt` from the same page and write it with
 [Rufus in DD mode](docs/13-rufus-windows.en.md), Ventoy, balenaEtcher or `dd`: the steps for each are in
 [Flashing the USB stick](docs/10-flashing-usb.en.md).
 

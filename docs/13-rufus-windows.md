@@ -9,7 +9,7 @@ descarga llegó entera, están en [10 · Grabar el pendrive](10-flashing-usb.md)
 ## Los pasos
 
 1. **Device**: tu pendrive. Fijate bien cuál es, porque se borra entero.
-2. **Boot selection**: *Disk or ISO image*, después **SELECT** y elegí `rocola-i386-<versión>.iso`.
+2. **Boot selection**: *Disk or ISO image*, después **SELECT** y elegí `rocola-i386.iso`.
 3. **START**.
 4. Aparece *ISOHybrid image detected*. Elegí **«Escribir en modo Imagen DD» (Write in DD Image mode)**.
 5. Confirmá el borrado y esperá a que termine.

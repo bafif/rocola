@@ -60,7 +60,7 @@ the stick it changes at each boot: no password or secret is sent to it.
 - The first megabyte is written last: if something stops half way, the stick does not half start.
 - Jukeboxes are found by asking the whole network over UDP (port 47377). Only those with network access on answer, and
   they say the name, the version and whether they run from a stick.
-- `make pc-test` runs its tests. The `.exe` is made by GitHub Actions, by hand (`desktop.yml`).
+- `make pc-test` runs its tests. The `.exe` is made by GitHub Actions for every release (`desktop.yml`).
 
 ## What is tested
 

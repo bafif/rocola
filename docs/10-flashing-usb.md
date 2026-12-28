@@ -6,7 +6,7 @@ Cómo pasar la imagen de la rocola a un pendrive. Tené en cuenta que el pendriv
 
 La imagen es una **ISO 9660 híbrida (isohybrid)**: el mismo archivo arranca por **BIOS y UEFI x64**
 y se puede grabar con `dd`, Rufus o balenaEtcher, o copiar a Ventoy. `make image` la deja como
-`out/rocola-i386.img`; el Release la publica como `rocola-i386-<versión>.iso` (mismo contenido,
+`out/rocola-i386.img`; el Release la publica como `rocola-i386.iso` (mismo contenido,
 extensión `.iso` para que Windows/Rufus/Ventoy la reconozcan sin dudar).
 
 ## Requisitos
@@ -35,7 +35,7 @@ Descargá el `.iso` del Release y usá una de estas:
 Verificá la descarga antes de grabar (PowerShell):
 
 ```powershell
-Get-FileHash rocola-i386-*.iso -Algorithm SHA256   # comparar con SHA256SUMS.txt del Release
+Get-FileHash rocola-i386.iso -Algorithm SHA256   # comparar con SHA256SUMS.txt del Release
 ```
 
 ## Identificar el dispositivo

@@ -57,7 +57,7 @@ pendrive cambia en cada arranque: no se le manda ninguna contraseña ni nada sec
 - El primer megabyte se escribe al final: si algo se corta en el medio, el pendrive no arranca a medias.
 - Las rocolas se encuentran preguntando a toda la red por UDP (puerto 47377). Contestan solo las que
   tienen el acceso por red prendido, y dicen el nombre, la versión y si corren desde un pendrive.
-- `make pc-test` corre sus tests. El `.exe` lo arma GitHub Actions a mano (`desktop.yml`).
+- `make pc-test` corre sus tests. El `.exe` lo arma GitHub Actions con cada versión (`desktop.yml`).
 
 ## Qué está probado
 

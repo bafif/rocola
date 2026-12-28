@@ -69,24 +69,26 @@ Resultado: `out/rocola-i386.img`, ISO híbrida booteable por BIOS y por UEFI x64
 
 ## Publicar una versión
 
-Una versión de GitHub tiene tres archivos: la imagen, `Rocola.exe` y `SHA256SUMS.txt`, con la suma de
-los dos primeros. El número va en
-`app/rocola/__init__.py`, `app/pyproject.toml` y `desktop/rocola_pc.py`, y se cambia antes de armar la imagen.
+No hay nada que hacer a mano: lo que se baja es siempre lo último de `main`. Con cada cambio, GitHub
+(`.github/workflows/release.yml`):
 
-1. `make release VERSION=vX.Y.Z` copia la imagen como `out/release/rocola-i386-<versión>.iso` y
-   escribe su `SHA256SUMS.txt`. La extensión `.iso` es para que Windows, Rufus y Ventoy la reconozcan;
-   el contenido es el mismo `.img`.
-2. El flujo `desktop` de GitHub (`.github/workflows/desktop.yml`) arma `Rocola.exe`. Se corre a mano
-   sobre el commit de la versión.
-3. Bajá `Rocola.exe` al lado de la imagen y rehacé las sumas en esa carpeta:
+1. corre los tests (`ci.yml`);
+2. arma `Rocola.exe` (`desktop.yml`) y la imagen, con `make rootfs` y `make image`;
+3. prueba la imagen en una PC simulada, con `make qemu-test`;
+4. publica la versión con la imagen, `Rocola.exe` y `SHA256SUMS.txt`, que lleva la suma de los dos.
 
-   ```bash
-   sha256sum rocola-i386-*.iso Rocola.exe > SHA256SUMS.txt
-   ```
+Si una prueba falla, no se publica y queda la versión anterior. Un cambio que no toca lo que se baja, como uno de la
+documentación o de la página, solo corre los tests. Si entra otro cambio mientras tanto, se sigue con el más nuevo.
 
-4. Creá la versión en GitHub con sus notas y los tres archivos.
-5. Recién entonces subí a `main` el cambio de `landing/` con el enlace nuevo. La página se publica sola
-   con cada cambio, y su botón de descarga nombra la versión.
+La imagen se llama siempre `rocola-i386.iso`. Por eso el botón de la página, que apunta a
+`releases/latest/download/rocola-i386.iso`, no se toca nunca. La extensión `.iso` es para que Windows, Rufus y Ventoy
+la reconozcan; el contenido es el mismo `.img`.
+
+De los tres números de la versión, los dos primeros se escriben a mano con `image/set-version.sh X.Y.0`. El tercero es la
+cantidad de cambios que tiene `main`, y lo pone GitHub al armar. Las notas las escribe `image/release-notes.sh`.
+
+Para armar una igual en tu computadora: `make rootfs && make image`, y `make release VERSION=vX.Y.Z` la copia a
+`out/release/` con su suma.
 
 ## Verificación rápida
 

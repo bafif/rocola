@@ -1,0 +1,98 @@
+# Every change that reaches main ends up in what people download: this runs the tests, builds
+# Rocola.exe and the image, tries the image in a simulated PC and publishes it all as the latest
+# release. The site's button points at the latest release, so nothing is left to do by hand.
+#
+# A change that leaves the downloads as they were (docs, the site) only runs the tests. If any test
+# fails nothing is published, and the previous release stays as the latest one.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the newest commit matters: a newer push replaces the run in progress.
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      number: ${{ steps.look.outputs.number }}
+      previous: ${{ steps.look.outputs.previous }}
+      changed: ${{ steps.look.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The first two numbers are written by hand in app/rocola/__init__.py; the third one is how
+      # many commits there are, so it always goes up. The comparison is with what is published, not
+      # with the previous commit: a change whose run was cancelled is not lost.
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(sed -nE 's/^__version__ = "([0-9]+\.[0-9]+)\..*/\1/p' app/rocola/__init__.py)
+          test -n "$base"
+          previous=$(gh release view --json tagName -q .tagName)
+          changed=true
+          if git diff --quiet "$previous" HEAD -- app os installer display samples desktop image \
+            Makefile .containerignore ':!app/tests' ':!os/tests' ':!desktop/tests' ':!*.md'; then
+            changed=false
+          fi
+          {
+            echo "number=$base.$(git rev-list --count HEAD)"
+            echo "previous=$previous"
+            echo "changed=$changed"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  exe:
+    needs: version
+    if: needs.version.outputs.changed == 'true'
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+
+  image:
+    needs: [tests, version, exe]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: image/set-version.sh "${{ needs.version.outputs.number }}"
+      - run: make rootfs
+      - run: make image
+      - name: KVM for the simulated PC
+        run: |
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+          df -h /
+      - name: Boot it and install it in a simulated PC
+        run: make qemu-test QEMU_TIMEOUT=420
+      - name: Publish it as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.number }}-beta
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+        run: |
+          mkdir out/files
+          gh run download "$GITHUB_RUN_ID" -n Rocola.exe -D out/files
+          mv out/rocola-i386.img out/files/rocola-i386.iso
+          (cd out/files && sha256sum rocola-i386.iso Rocola.exe | tee SHA256SUMS.txt)
+          image/release-notes.sh "$PREVIOUS" > out/notes.md
+          gh release create "$TAG" out/files/* --target "$GITHUB_SHA" --latest \
+            --title "Rocola $TAG" --notes-file out/notes.md

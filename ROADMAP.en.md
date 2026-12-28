@@ -6,9 +6,10 @@ Rocola is in beta. This is the order of what follows, and why. What is already o
 [notes of each version](https://github.com/bafif/rocola/releases), and what has been tested, in
 [Verification](docs/12-verificacion.en.md).
 
-## The next version
+## Next
 
-A small one, with things that make it better to use and need not wait for the test on a real PC.
+Things that make it better to use. Each one comes out as soon as it is done: what you download is always the latest of
+`main`.
 
 In the jukebox:
 
