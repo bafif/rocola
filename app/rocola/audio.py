@@ -116,6 +116,7 @@ def set_default(sink_name: str) -> bool:
     try:
         ok = _run(["pactl", "set-default-sink", sink_name]).returncode == 0
         _run(["pactl", "set-sink-mute", sink_name, "0"])
+        _run(["pactl", "set-sink-volume", sink_name, "100%"])  # the jukebox sets the volume
         si = _run(["pactl", "list", "short", "sink-inputs"])
         for ln in si.stdout.splitlines():
             sid = ln.split("\t", 1)[0].strip()

@@ -100,6 +100,7 @@ def test_set_default_moves_streams_and_persists(monkeypatch, tmp_path):
             {
                 ("pactl", "set-default-sink", "new"): "",
                 ("pactl", "set-sink-mute", "new", "0"): "",
+                ("pactl", "set-sink-volume", "new", "100%"): "",
                 ("pactl", "list", "short", "sink-inputs"): "12\t47\t88\tPipeWire\tfloat32le\n",
                 ("pactl", "move-sink-input", "12", "new"): "",
             },

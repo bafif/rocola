@@ -47,7 +47,7 @@ Lo hace `rocola-audio-default` al arrancar (dentro de la sesión), leyendo
   unos auriculares USB quedarían mudos al arrancar.
 - `OUTPUT=<texto>` fija el primer sink cuyo nombre contenga `<texto>` (por ejemplo `usb`,
   `analog`, `hdmi`, `bluez`, o un nombre exacto de `pactl list short sinks`).
-- `VOLUME=80` es el volumen inicial del sink elegido.
+- `VOLUME=100` es el volumen de la salida al arrancar: no atenúa, y el volumen se maneja desde la rocola. La placa queda en 0 dB y las salidas que aparecen después arrancan también al 100 %.
 
 La salida que elegís en Ajustes se guarda en `audio.conf` (`OUTPUT=<sink>`), así que
 sobrevive a un reinicio.
@@ -109,7 +109,7 @@ Si no se escucha nada, en este orden:
    bus de sesión, que trae el paquete `dbus-user-session`.
 2. ¿El sink por defecto es el correcto? (`get-default-sink`). Cambialo y probá el sonido.
 3. ¿El mixer de hardware está en mute? `amixer -c N` y después `sset Master/Speaker/Headphone
-   unmute 80%` (la sesión ya lo intenta al arrancar, por las dudas).
+   unmute 0dB` (la sesión ya lo intenta al arrancar, por las dudas).
 4. Si es Bluetooth, ¿hay adaptador? (`bluetoothctl list`). Sin dongle no hay Bluetooth.
 
 Siguiente: [15 · El programa para Windows y Linux](15-programa-pc.md) · Volver a la

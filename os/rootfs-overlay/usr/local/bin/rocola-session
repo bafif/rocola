@@ -27,14 +27,17 @@ audio_bringup() {
     #    suele hacerlo, pero muchas placas arrancan con Master/Speaker en mute.
     if command -v amixer >/dev/null 2>&1; then
         for card in $(awk '/^[[:space:]]*[0-9]+[[:space:]]\[/{print $1}' /proc/asound/cards 2>/dev/null); do
-            for ctl in Master PCM Speaker Headphone Front; do
+            for ctl in Master PCM Speaker Headphone Front "Line Out"; do
                 amixer -c "$card" sset "$ctl" unmute >/dev/null 2>&1 || true
             done
             # Desactivar el auto-mute (en algunas placas silencia el parlante al
             # "detectar" auriculares); es un control enumerado, valor 'Disabled'.
             amixer -c "$card" sset "Auto-Mute Mode" Disabled >/dev/null 2>&1 || true
-            for ctl in Master PCM Speaker Headphone Front; do
-                amixer -c "$card" sset "$ctl" 80% >/dev/null 2>&1 || true
+            # La placa queda en 0 dB (sin atenuar ni amplificar): el volumen lo manda la
+            # rocola. Cada control que atenúa se suma a los demás. Sin escala en dB, al tope.
+            for ctl in Master PCM Speaker Headphone Front "Line Out"; do
+                amixer -c "$card" sset "$ctl" 0dB >/dev/null 2>&1 \
+                    || amixer -c "$card" sset "$ctl" 100% >/dev/null 2>&1 || true
             done
         done
     fi
@@ -73,7 +76,7 @@ audio_bringup() {
             sleep 0.5
         done
         vol="$(mpc status 2>/dev/null | grep -oE 'volume:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n1 || true)"
-        [ "${vol:-0}" -lt 10 ] 2>/dev/null && mpc volume 90 >/dev/null 2>&1 || true
+        [ "${vol:-0}" -lt 10 ] 2>/dev/null && mpc volume 100 >/dev/null 2>&1 || true
         mpc update >/dev/null 2>&1 || true
     fi
 }

@@ -14,7 +14,7 @@ set -uo pipefail
 
 CONF=/etc/rocola/audio.conf
 OUTPUT=auto
-VOLUME=80
+VOLUME=100
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF" || true
 

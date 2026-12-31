@@ -45,7 +45,7 @@ rocola session (startx → rocola-session)
   boot.
 - `OUTPUT=<text>` picks the first sink whose name contains `<text>` (for example `usb`, `analog`,
   `hdmi`, `bluez`, or an exact name from `pactl list short sinks`).
-- `VOLUME=80` is the initial volume of the chosen sink.
+- `VOLUME=100` is the volume of the output at startup: it does not attenuate, and the volume is set from the jukebox. The card is left at 0 dB and outputs that show up later also start at 100%.
 
 The output you pick in Settings is saved to `audio.conf` (`OUTPUT=<sink>`), so it survives a
 reboot.
@@ -106,7 +106,7 @@ If you hear nothing, in this order:
    the session bus, which comes with the `dbus-user-session` package.
 2. Is the default sink the right one? (`get-default-sink`). Change it and try the test sound.
 3. Is the hardware mixer muted? `amixer -c N` and then `sset Master/Speaker/Headphone
-   unmute 80%` (the session already tries this at startup, just in case).
+   unmute 0dB` (the session already tries this at startup, just in case).
 4. If it's Bluetooth, is there an adapter? (`bluetoothctl list`). No dongle, no Bluetooth.
 
 Next: [15 · The program for Windows and Linux](15-programa-pc.en.md) · Back to the

@@ -434,6 +434,8 @@ if [ ! -d "$KEPT/etc" ]; then
 else
     DISP_MODE="$(sed -n 's/^MODE=//p' "$T/etc/rocola/display.conf" | tail -n 1)"
     CHOSEN_LANG="" # manda el que ya había elegido
+    # El 80 que venía de fábrica dejaba la rocola muy baja.
+    sed -i "s/^VOLUME=80$/VOLUME=100/" "$T/etc/rocola/audio.conf" 2>/dev/null || true
 fi
 
 # Persistir el idioma elegido (la app y rocola-lang lo leen de language.conf). Se
