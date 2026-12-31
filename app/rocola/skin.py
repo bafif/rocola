@@ -94,6 +94,81 @@ class Skin:
         tubes = _int(spec.get("tubes"), 0, 0, 2)
         return (2 if tubes else 0), _int(spec.get("per_tube"), 5, 1, 12)
 
+    def _spec(self, name: str) -> dict | None:
+        spec = self.theme.effect(name)
+        return spec if isinstance(spec, dict) else None
+
+    def bars(self) -> int:
+        """The segments of the level meters at the sides; 0 for a theme without them."""
+        spec = self._spec("bars")
+        return 0 if spec is None else _int(spec.get("segments"), 14, 4, 32)
+
+    def meter(self, surface: pygame.Surface, rect: pygame.Rect, levels: list[float]) -> pygame.Rect:
+        """A column of lit segments for each of `levels`, side by side across `rect`."""
+        rect = pygame.Rect(rect)
+        surface.blit(self._backdrop(surface.get_size()), rect.topleft, rect)
+        count = self.bars()
+        lit = self.theme.color("glow")
+        dim = mix(lit, self.theme.color("background"), 0.2)
+        gap = max(1, rect.w // 8)
+        width = max(2, (rect.w - gap * (len(levels) - 1)) // max(1, len(levels)))
+        step = rect.h / count
+        for column, level in enumerate(levels):
+            on = round(max(0.0, min(1.0, level)) * count)
+            for i in range(count):
+                bottom = rect.bottom - int(i * step)
+                height = max(1, int(step * 0.65))
+                box = (rect.x + column * (width + gap), bottom - height, width, height)
+                surface.fill(lit if i < on else dim, box)
+        return rect
+
+    def glint_spec(self) -> tuple[float, float] | None:
+        """Every how many seconds a glint crosses the marquee and how long it takes."""
+        spec = self._spec("glint")
+        if spec is None:
+            return None
+        every = _int(spec.get("every_s"), 5, 2, 60)
+        return every, _int(spec.get("sweep_ms"), 1200, 200, 1900) / 1000
+
+    def glint(self, surface: pygame.Surface, rect: pygame.Rect, fraction: float) -> pygame.Rect:
+        """A slanted shine `fraction` of the way across `rect`: gray at its edges and light in
+        the middle, so it shows on white enamel and on dark paint."""
+        rect = pygame.Rect(rect)
+        width = max(12, rect.w // 10)
+
+        def make() -> pygame.Surface:
+            slant = rect.h // 2
+            layer = _layer((width + slant, rect.h), alpha=True)
+            layer.fill((0, 0, 0, 0))
+            for x, w, color in (
+                (0, width, (130, 150, 160, 80)),
+                (width // 3, width // 3, (255, 255, 255, 150)),
+            ):
+                corners = [(x + slant, 0), (x + slant + w, 0), (x + w, rect.h), (x, rect.h)]
+                pygame.draw.polygon(layer, color, corners)
+            return layer
+
+        band = self._layers.get_or(("glint", rect.size), make)
+        x = rect.x - band.get_width() + round(fraction * (rect.w + band.get_width()))
+        before = surface.get_clip()
+        surface.set_clip(rect)
+        surface.blit(band, (x, rect.y))
+        surface.set_clip(before)
+        return rect
+
+    def breathe_spec(self) -> tuple[float, float] | None:
+        """How long a breath of the marquee's light lasts, and how much it dims."""
+        spec = self._spec("breathe")
+        if spec is None:
+            return None
+        return _int(spec.get("period_ms"), 3200, 800, 20000) / 1000, _int(
+            spec.get("depth"), 35, 5, 70
+        ) / 100
+
+    def breathe(self, surface: pygame.Surface, rect: pygame.Rect, now: float) -> pygame.Rect:
+        period, depth = self.breathe_spec() or (1.0, 0.0)
+        return self.shade(surface, rect, depth * (1 - math.cos(2 * math.pi * now / period)) / 2)
+
     def ignition(self, fraction: float) -> float:
         """How bright the marquee is `fraction` (0 to 1) into lighting up: steadily brighter,
         or, with `ignite = "parpadeo"`, a neon tube that flickers before it catches."""
@@ -759,6 +834,8 @@ class Record:
         disc.fill((0, 0, 0, 0))
         pygame.draw.circle(disc, (255, 255, 255, 255), (c, c), c)
         self.shine.blit(disc, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+        side = min(d, label_d + 4)  # what turns: the label and its antialiased rim
+        self.middle = pygame.Rect((d - side) // 2, (d - side) // 2, side, side)
 
     def index(self, seconds: float, rpm: float = 45.0) -> int:
         """Which rotated label shows `seconds` after the record started."""
@@ -771,6 +848,20 @@ class Record:
         surface.blit(label, label.get_rect(center=center))
         surface.blit(self.shine, rect)
         return rect
+
+    def turn(self, surface: pygame.Surface, center: tuple[int, int], frame: int) -> pygame.Rect:
+        """The next frame over a record already drawn there: only the middle, the part that
+        turns, a fraction of the whole to blend on an old PC."""
+        rect = self.base.get_rect(center=center)
+        middle = self.middle.move(rect.topleft)
+        surface.blit(self.base, middle, self.middle)
+        label = self.frames[frame % self.FRAMES]
+        before = surface.get_clip()
+        surface.set_clip(middle)
+        surface.blit(label, label.get_rect(center=center))
+        surface.set_clip(before)
+        surface.blit(self.shine, middle, self.middle)
+        return middle
 
 
 def chase(n: int, step: int, every: int = 3) -> list[bool]:

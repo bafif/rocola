@@ -127,7 +127,7 @@ def test_the_attraction_mode_runs_the_lamps_and_invites(screen):
     scene.draw(screen)
     assert texts == [("¡ELEGÍ UNA CANCIÓN!", "ROCOLA")]  # the invitation, big
     assert scene.animating
-    assert scene.fps == 9  # a frame per step of 120 ms, not 30 a second
+    assert scene.fps == 17  # two per step of 120 ms, not 30 a second
     step = int(time.monotonic() * 1000) // 120
     assert scene._lamps() in (chase(16, step), chase(16, step + 1))
     app.effects = EffectsGovernor("apagado")

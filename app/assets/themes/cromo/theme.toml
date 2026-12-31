@@ -34,6 +34,7 @@ lamp_off = "lamp_off.png"
 [effects]
 record = { rpm = 45 }
 chaser = { lamps = 14, step_ms = 140 }
+glint  = { every_s = 5, sweep_ms = 1200 }   # el brillo del cromo sobre la marquesina
 
 [variant.crt15]   # CRT por RGB a 15 kHz: 320×240 o 384×288
 fonts.marquee   = "fonts/VT323-Regular.ttf"   # letra de píxeles: a 240p, nada más se lee

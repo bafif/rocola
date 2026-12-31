@@ -36,6 +36,7 @@ record = { rpm = 45 }
 chaser = { lamps = 20, step_ms = 90 }
 sign   = "neon"       # el título de la marquesina, con su luz alrededor
 ignite = "parpadeo"   # al prender, el cartel parpadea antes de quedar encendido
+breathe = { period_ms = 3200, depth = 35 }   # después, la luz del cartel respira
 
 [variant.crt15]   # CRT por RGB a 15 kHz: 320×240 o 384×288
 fonts.marquee   = "fonts/VT323-Regular.ttf"   # letra de píxeles: a 240p, nada más se lee

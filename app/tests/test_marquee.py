@@ -39,21 +39,52 @@ def test_chase_moves_one_lamp_in_three():
     assert chase(7, 1) == [False, True, False, False, True, False, False]
 
 
-def test_the_lamps_run_when_a_song_starts_and_then_rest():
+def test_the_lamps_run_fast_when_a_song_starts_and_then_at_their_ease(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(ui.time, "monotonic", lambda: now[0])
     app = FakeApp()
     scene = ui.NowPlayingScene(app)
     lamps, step_ms = app.skin.chaser()
     assert (lamps, step_ms) == (16, 120)  # what Ámbar asks for
-    assert not scene.animating
-    assert scene._lamps() == [True] * lamps  # resting: all lit
+    slow = step_ms * scene.IDLE_SLOW
+    assert scene.animating  # nobody touched anything and no song started: they still run
+    assert scene._lamps() == chase(lamps, 1_000_000 // slow)
 
-    app.song_started = time.monotonic() - 0.25  # two steps of 120 ms ago
-    assert scene.animating
+    app.song_started = now[0] - 0.25  # two steps of 120 ms ago
     assert scene._lamps() == chase(lamps, 2)
 
-    app.song_started = time.monotonic() - ui.JukeboxScene.CHASE_S["completo"]
+    app.song_started = now[0] - ui.JukeboxScene.CHASE_S["completo"]
+    assert scene.animating
+    assert scene._lamps() == chase(lamps, 1_000_000 // slow)
+
+
+@pytest.mark.parametrize("name", ["ambar", "cromo", "neon", "display"])
+def test_every_theme_keeps_something_of_its_own_moving(screen, monkeypatch, name):
+    now = [1000.2]  # inside a glint, which comes every 5 s
+    monkeypatch.setattr(ui.time, "monotonic", lambda: now[0])
+    app = FakeApp()
+    app.theme = Theme.load(Config().theme_dir.parent / name)
+    app.skin = Skin(app.theme)
+    scene = ui.LibraryScene(app)
+    scene.draw(screen)
+    marquee, _lamps, _rest, _tubes = scene._layout(screen)
+    app.motion_only = True
+
+    def decoration():
+        rects = scene.draw(screen)
+        lamps = scene._layout(screen)[1]
+        return [
+            (tuple(r), pygame.image.tobytes(screen.subsurface(r), "RGB"))
+            for r in rects
+            if r != lamps
+        ]
+
+    before = decoration()
+    assert before, "only the lamps move"
+    now[0] += 0.4
+    assert decoration() != before
+    app.effects = EffectsGovernor("apagado")
     assert not scene.animating
-    assert scene._lamps() == [True] * lamps
 
 
 def test_with_the_effects_off_the_lamps_never_run():
@@ -124,7 +155,7 @@ def test_the_app_notes_when_a_new_song_starts_playing():
     assert app.song_started == first  # a song that does not play does not light anything
 
 
-def test_the_loop_draws_only_the_lamps_while_they_run_then_a_still_frame(monkeypatch, tmp_path):
+def test_the_loop_draws_only_what_moves(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "USER_CONFIG", tmp_path / "missing.toml")
     monkeypatch.setattr(config, "DISPLAY_FOUND", tmp_path / "missing.json")
     for name, value in {
@@ -158,7 +189,7 @@ def test_the_loop_draws_only_the_lamps_while_they_run_then_a_still_frame(monkeyp
 
     def quit_later():
         deadline = time.monotonic() + 15  # a busy machine takes longer to get there
-        while frames[-2:] != [True, False] and time.monotonic() < deadline:
+        while frames.count(True) < 6 and time.monotonic() < deadline:
             time.sleep(0.05)
         pygame.event.post(pygame.event.Event(pygame.QUIT))
 
@@ -166,7 +197,7 @@ def test_the_loop_draws_only_the_lamps_while_they_run_then_a_still_frame(monkeyp
     app.run()
     assert frames[0] is False  # the first frame, whole
     assert frames.count(True) >= 3  # the lamps running, alone
-    assert frames[-1] is False and frames[-2] is True  # and once they stop, the still frame
+    assert frames[-5:] == [True] * 5  # nothing changes: never a whole frame again
 
 
 def playing(state="play"):
@@ -196,7 +227,7 @@ def test_the_record_turns_by_the_clock_and_stops_when_paused(screen, monkeypatch
     scene.draw(screen)  # the poll that brings the pause also asks for a frame
     now[0] += 10
     assert scene._angle() == 5  # paused: it stays where it was
-    assert not scene.animating
+    assert not scene._turning()
     app.state["status"]["state"] = "play"
     assert scene._angle() == 5
     now[0] += 0.04
@@ -216,9 +247,11 @@ def test_while_it_plays_a_frame_sends_only_the_lamps_and_the_record(screen):
     scene = ui.NowPlayingScene(app)
     scene.draw(screen)
     lamps = scene._layout(screen)[1]
-    record = scene._record_rect
+    middle = scene._record.middle.move(scene._record_rect.topleft)
+    tubes = scene._layout(screen)[3]
     app.motion_only = True
-    assert scene.draw(screen) == [lamps, record]
+    assert scene.draw(screen) == [lamps, *tubes, middle]
+    assert middle.w < scene._record_rect.w // 2
 
 
 def test_now_playing_shows_how_far_the_volume_and_what_comes_next(screen):
@@ -293,3 +326,14 @@ def test_now_playing_says_play_when_it_is_paused():
     assert ui.NowPlayingScene(app)._legend_items()[0][2] == "Seguir"
     app.state["status"]["state"] = "play"
     assert ui.NowPlayingScene(app)._legend_items()[0][2] == "Pausa (mantener: siguiente)"
+
+
+def test_the_time_going_by_only_redraws_a_screen_that_shows_it():
+    app = rapp.RocolaApp.__new__(rapp.RocolaApp)
+    before = {"state": "play", "elapsed": "1.0", "volume": "50"}
+    after = {**before, "elapsed": "2.0"}
+    app.scene = ui.LibraryScene.__new__(ui.LibraryScene)
+    assert not app._shows(after, before)
+    assert app._shows({**after, "volume": "55"}, before)
+    app.scene = ui.NowPlayingScene.__new__(ui.NowPlayingScene)
+    assert app._shows(after, before)

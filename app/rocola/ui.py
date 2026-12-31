@@ -24,6 +24,7 @@ class Scene:
     # True while something on it moves: the app then draws every frame instead of resting.
     animating = False
     scanlines = False
+    shows_time = False  # it says how far the song has gone
 
     def __init__(self, app):
         self.app = app
@@ -89,12 +90,18 @@ class JukeboxScene(Scene):
 
     scanlines = True  # a theme may lay the lines of an old monitor over it
 
-    # How long the lamps run when a song starts, by effects level (effects.py).
+    # How long the lamps run fast when a song starts, by effects level (effects.py); the
+    # rest of the time they keep running, IDLE_SLOW times slower.
     CHASE_S = {"completo": 4.0, "suave": 2.0, "apagado": 0.0}
-    # Frames a second for the bubbles, by effects level ("apagado": they stay still).
+    IDLE_SLOW = 4
+    # Frames a second for what moves of each theme, by effects level ("apagado": still).
     BUBBLES_FPS = {"completo": 15, "suave": 8}
+    BARS_FPS = {"completo": 12, "suave": 8}
+    BREATHE_FPS = {"completo": 10, "suave": 6}
+    GLINT_FPS = {"completo": 20, "suave": 10}
 
     _marquee_shown = ("", "")  # what the marquee said in the last whole frame
+    _glinting = False  # the glint was on the marquee in the last frame
 
     def _layout(self, surface) -> tuple[pygame.Rect, pygame.Rect, pygame.Rect, list]:
         """Where the marquee, its lamps, the rest of the screen and the bubble tubes at its
@@ -109,7 +116,7 @@ class JukeboxScene(Scene):
         top = lamps.bottom + gap
         rest = pygame.Rect(safe.x, top, safe.w, self._legend_rect(surface).y - gap - top)
         tubes = []
-        if self.skin.bubbles()[0]:
+        if self.skin.bubbles()[0] or self.skin.bars():
             width = max(8, safe.w // 32)
             tubes = [pygame.Rect(rest.x, rest.y, width, rest.h)]
             tubes.append(pygame.Rect(rest.right - width, rest.y, width, rest.h))
@@ -121,20 +128,29 @@ class JukeboxScene(Scene):
         height = max(14, surface.get_height() // 22)
         return pygame.Rect(safe.x, safe.bottom - height, safe.w, height)
 
-    def _chase_step(self) -> int | None:
-        """The step the running lamps are on, or None when they rest (all lit). They run for
-        a moment when a song starts, and for as long as the attraction mode lasts."""
-        level = self.app.effects.level
+    def _moving(self) -> bool:
+        return self.app.effects.level != "apagado"
+
+    def _fast(self) -> float | None:
+        """How long the lamps have been running fast, or None when they go at their ease:
+        fast for a moment when a song starts and for as long as the attraction mode lasts."""
         now = time.monotonic()
-        if self.app.attract and level != "apagado":
-            return int(now * 1000) // self.skin.chaser()[1]
+        if self.app.attract:
+            return now
         started = self.app.song_started
         if started is None:
             return None
         elapsed = now - started
-        if not 0 <= elapsed < self.CHASE_S.get(level, 0.0):
+        return elapsed if 0 <= elapsed < self.CHASE_S.get(self.app.effects.level, 0.0) else None
+
+    def _chase_step(self) -> int | None:
+        """The step the running lamps are on, or None with the effects off (all lit)."""
+        if not self._moving():
             return None
-        return int(elapsed * 1000) // self.skin.chaser()[1]
+        fast = self._fast()
+        if fast is not None:
+            return int(fast * 1000) // self.skin.chaser()[1]
+        return int(time.monotonic() * 1000) // (self.skin.chaser()[1] * self.IDLE_SLOW)
 
     def _lighting(self) -> float | None:
         """How lit the marquee is in the first second after the jukebox starts (0 to 1), or
@@ -161,22 +177,61 @@ class JukeboxScene(Scene):
             out.append((across, up))
         return out
 
+    def _bar_levels(self, side: int) -> list[float]:
+        """How high each column of the meter of one side stands (0 to 1), by the clock: it
+        jumps with the music and only sways when nothing plays."""
+        now = time.monotonic() if self._moving() else 0.0
+        playing = self.app.state.get("status", {}).get("state") == "play"
+        base, swing = (0.5, 0.45) if playing else (0.2, 0.15)
+        out = []
+        for i in range(2):
+            k = side * 2 + i
+            wave = math.sin(now * (5.3 + k) + k) * 0.6 + math.sin(now * (2.1 + k * 0.7)) * 0.4
+            out.append(base + swing * wave)
+        return out
+
+    def _side(self, surface, side: int, rect: pygame.Rect) -> pygame.Rect:
+        """What stands at one side of the cards: a tube of bubbles or a level meter."""
+        if self.skin.bars():
+            return self.skin.meter(surface, rect, self._bar_levels(side))
+        return self.skin.tube(surface, rect, self._bubbles(side))
+
+    def _glint(self) -> float | None:
+        """How far across the marquee its glint is (0 to 1), or None between two of them."""
+        spec = self.skin.glint_spec()
+        if spec is None or not self._moving():
+            return None
+        every, sweep = spec
+        at = time.monotonic() % every
+        return at / sweep if at < sweep else None
+
+    def _breathing(self) -> bool:
+        return self.skin.breathe_spec() is not None and self._moving()
+
     @property
     def animating(self) -> bool:
-        return self._lighting() is not None or self._chase_step() is not None or self._bubbling()
+        return self._lighting() is not None or self._moving()
 
     @property
     def fps(self) -> int | None:
-        """Frames a second when only lamps and bubbles move: a frame per step of the lamps,
-        and what the bubbles need. None for the app's own (30)."""
+        """Frames a second when only the decoration moves: two per step of the lamps, and
+        what the theme's own needs. None for the app's own (30)."""
         if self._lighting() is not None:
             return None
-        rates = []
-        if self._chase_step() is not None:
-            rates.append(-(-1000 // self.skin.chaser()[1]))
+        level = self.app.effects.level
+        if not self._moving():
+            return None
+        step = self.skin.chaser()[1] * (1 if self._fast() is not None else self.IDLE_SLOW)
+        rates = [-(-2000 // step)]
         if self._bubbling():
-            rates.append(self.BUBBLES_FPS[self.app.effects.level])
-        return max(rates) if rates else None
+            rates.append(self.BUBBLES_FPS[level])
+        if self.skin.bars():
+            rates.append(self.BARS_FPS[level])
+        if self._breathing():
+            rates.append(self.BREATHE_FPS[level])
+        if self._glint() is not None:
+            rates.append(self.GLINT_FPS[level])
+        return max(rates)
 
     def _lamps(self) -> list[bool]:
         count = self.skin.chaser()[0]
@@ -194,6 +249,12 @@ class JukeboxScene(Scene):
 
     def _draw_marquee(self, surface, rect: pygame.Rect, text: tuple[str, str]) -> pygame.Rect:
         drawn = self.skin.marquee(surface, rect, *text)
+        glint = self._glint()
+        self._glinting = glint is not None
+        if glint is not None:
+            self.skin.glint(surface, rect, glint)
+        if self._breathing():
+            self.skin.breathe(surface, rect, time.monotonic())
         lighting = self._lighting()
         if lighting is not None:
             self.skin.shade(surface, rect, 1.0 - self.skin.ignition(lighting))
@@ -207,7 +268,7 @@ class JukeboxScene(Scene):
         self._draw_marquee(surface, marquee, self._marquee_shown)
         self.skin.lamps(surface, lamps, self._lamps())
         for side, tube in enumerate(tubes):
-            self.skin.tube(surface, tube, self._bubbles(side))
+            self._side(surface, side, tube)
         self._draw_legend(surface, self._legend_rect(surface))
         return rest
 
@@ -219,12 +280,13 @@ class JukeboxScene(Scene):
         are drawn and sent to the screen."""
         marquee, lamps, _rest, tubes = self._layout(surface)
         rects = []
-        if self._lighting() is not None:
+        glint = self._glinting or self._glint() is not None  # once more to wipe it off
+        if self._lighting() is not None or self._breathing() or glint:
             rects.append(self._draw_marquee(surface, marquee, self._marquee_shown))
         self.skin.restore(surface, lamps)
         rects.append(self.skin.lamps(surface, lamps, self._lamps()))
-        if self._bubbling():
-            rects += [self.skin.tube(surface, t, self._bubbles(i)) for i, t in enumerate(tubes)]
+        if self._bubbling() or (self.skin.bars() and self._moving()):
+            rects += [self._side(surface, i, tube) for i, tube in enumerate(tubes)]
         return rects
 
 
@@ -490,6 +552,9 @@ class NowPlayingScene(JukeboxScene):
         allowed = [first] if self.app.jukebox.allows("pause") else []
         return self.app.legend_items([*allowed, *self.LEGEND[1:]])
 
+    shows_time = True
+    TURN_FPS = {"suave": 15}  # "completo": the app's own
+
     def _turning(self) -> bool:
         playing = self.app.state.get("status", {}).get("state") == "play"
         return playing and self.app.effects.level != "apagado"
@@ -500,7 +565,7 @@ class NowPlayingScene(JukeboxScene):
 
     @property
     def fps(self) -> int | None:
-        return None if self._turning() else super().fps
+        return self.TURN_FPS.get(self.app.effects.level) if self._turning() else super().fps
 
     def _angle(self) -> int:
         """Which of the record's rotated labels shows now: by the clock, not by the frame, so it
@@ -534,8 +599,8 @@ class NowPlayingScene(JukeboxScene):
     def _motion(self, surface) -> list:
         rects = super()._motion(surface)
         if self._turning() and self._record is not None and self._record_rect is not None:
-            self.skin.restore(surface, self._record_rect)
-            rects.append(self._record.draw(surface, self._record_rect.center, self._angle()))
+            center = self._record_rect.center
+            rects.append(self._record.turn(surface, center, self._angle()))
         return rects
 
     def draw(self, surface) -> list | None:

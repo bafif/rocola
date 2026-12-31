@@ -89,6 +89,7 @@ class RocolaApp:
     # stick and one button has no second one to hold.
     LONE_S = 8.0
     overlay: Overlay | None = None
+    scene: ui.Scene | None = None
     _combo_since: float | None = None
     _combo: tuple = ()  # the buttons that are held
     _told_samples = False
@@ -121,7 +122,6 @@ class RocolaApp:
         self.screen = None
         self.clock = None
         self.scenes: dict = {}
-        self.scene = None
         self.state: dict = {"song": {}, "status": {}, "cover": None, "next": {}}
         self._cover_uri: str | None = None  # song whose cover is in state["cover"]
         self.running = False
@@ -193,36 +193,44 @@ class RocolaApp:
 
         self.running = True
         self._ok_at = time.monotonic() + self.OK_S
-        last_draw = 0.0
+        last_draw = next_frame = 0.0
         was_animating = False
         while self.running:
             animating = bool(self.scene and self.scene.animating)
             if was_animating and not animating:
                 self.dirty = True  # the last moving frame is on screen: draw the still one
             was_animating = animating
-            wait = self.HELD_WAIT_MS if self.gestures.active else self.IDLE_WAIT_MS
-            self._handle_events(0 if animating or self.dirty else wait)
+            # Until the next frame of what moves, or for a while with everything still: a
+            # button wakes the loop at once either way.
+            wait = self.IDLE_WAIT_MS
+            if self.dirty:
+                wait = 0
+            elif animating:
+                wait = max(0, int((next_frame - time.monotonic()) * 1000))
+            if self.gestures.active:
+                wait = min(wait, self.HELD_WAIT_MS)
+            self._handle_events(wait)
             self._check_held(time.monotonic())
             # Dibujar PRIMERO: la UI aparece desde el primer frame, sin esperar a
             # MPD. Recién después sondeamos/(re)conectamos MPD, así un MPD lento o
             # caído no deja la pantalla en negro al arrancar (sólo la congela un
             # instante mientras reintenta, ya con la UI visible).
             now = time.monotonic()
-            if self.dirty or animating or now - last_draw >= self.HEARTBEAT_S:
+            due = animating and now >= next_frame
+            if self.dirty or due or now - last_draw >= self.HEARTBEAT_S:
                 self.motion_only = animating and not self.dirty
                 self.dirty = False  # before draw(): a scene that switches sets it again
                 last_draw = now
                 started = time.perf_counter()
                 self._present(self._draw())
                 if animating and self.effects.frame((time.perf_counter() - started) * 1000):
-                    self.dirty = True  # a level less: what it leaves out goes away now
+                    self.dirty = True  # another level: all of it is drawn again
+                # Lamps alone step a few times a second: no need for 30 frames.
+                next_frame = now + 1 / (getattr(self.scene, "fps", None) or self.config.fps)
             self._poll_state()
             self._check_system(time.monotonic())
             self._check_boot(time.monotonic())
             self._check_idle(time.monotonic())
-            if animating:  # lamps alone step a few times a second: no need for 30 frames
-                self.clock.tick(getattr(self.scene, "fps", None) or self.config.fps)
-
         self._shutdown()
 
     def build_scenes(self) -> dict:
@@ -650,7 +658,7 @@ class RocolaApp:
                 self._db_update = self.mpd.stats().get("db_update")
                 self._on_mpd_connected()  # recién conectado: poblar la biblioteca
             status, song = self.mpd.status(), self.mpd.current_song()
-            if status != self.state["status"] or song != self.state["song"]:
+            if self._shows(status, self.state["status"]) or song != self.state["song"]:
                 self.dirty = True
             started = song.get("file") != self.state["song"].get("file")
             if started and song.get("file") and status.get("state") == "play":
@@ -671,6 +679,17 @@ class RocolaApp:
                 self._check_library_changed()
         except (OSError, MPDError):
             self.mpd.close()
+
+    # What MPD counts second by second while a song plays.
+    _CLOCK = ("elapsed", "time", "bitrate")
+
+    def _shows(self, status: dict, before: dict) -> bool:
+        """Whether this status changes what is on the screen: the time going by only does on a
+        screen that shows it, so the others are not drawn again every second."""
+        if getattr(self.scene, "shows_time", False):
+            return status != before
+        clock = self._CLOCK
+        return any(status.get(k) != before.get(k) for k in {*status, *before} if k not in clock)
 
     def _update_cover(self) -> None:
         """Fetch the cover once per song, when the song changes (bytes, or None)."""

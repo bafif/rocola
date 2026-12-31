@@ -38,6 +38,7 @@ keys      = "cuadradas"   # la botonera: teclas rectangulares
 scanlines = 0.22          # las líneas de barrido; a 15 kHz y en un TV las hace el tubo
 record = { rpm = 45 }
 chaser = { lamps = 16, step_ms = 100 }
+bars   = { segments = 14 }        # medidores de nivel a los costados
 
 [variant.crt15]   # CRT por RGB a 15 kHz: 320×240 o 384×288
 fonts.antialias    = false

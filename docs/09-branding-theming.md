@@ -123,13 +123,12 @@ Al dibujar las piezas y elegir los colores conviene pensar en la pantalla más d
 ## Efectos
 
 `effects` en `/etc/rocola/rocola.toml` es `completo`, `suave` o `apagado` (también `full`, `soft`,
-`off`). Si los cuadros tardan en promedio más de 20 ms, la rocola baja un nivel sola y no vuelve a
-subir hasta que se reinicia.
+`off`). Si la PC no llega a dibujar a tiempo, `completo` pasa solo a `suave` (menos cuadros por
+segundo) y vuelve cuando le sobra. Las animaciones solo se frenan del todo con `apagado`.
 
-Cuando empieza una canción, las lámparas de la marquesina corren 4 segundos (2 en `suave`, nunca en
-`apagado`) y después quedan prendidas; en el modo atracción corren todo el tiempo. Mientras corren,
-la rocola dibuja y manda a la pantalla sólo esa fila, un cuadro por paso. Al prender, la marquesina
-se enciende en un segundo (en `apagado`, ya prendida).
+Las lámparas de la marquesina corren rápido 4 segundos al empezar una canción (2 en `suave`) y en el
+modo atracción. Mientras algo se mueve, la rocola dibuja y manda a la pantalla solo eso. Al prender,
+la marquesina se enciende en un segundo (en `apagado`, ya prendida).
 
 `glow = "plano"` dibuja las lámparas como círculos lisos, sin el brillo desenfocado de sus piezas;
 Ámbar lo usa en el TV y a 15 kHz. Una variante también puede cambiar las piezas: la de `crt15` de
@@ -140,8 +139,17 @@ se enciende en un segundo (en `apagado`, ya prendida).
 8 en `suave` y quietas en `apagado`. En esos cuadros se mandan a la pantalla sólo los tubos y la
 fila de lámparas.
 
+Las lámparas corren siempre: rápido al empezar un tema y en el modo de atracción, y cuatro veces más
+despacio el resto del tiempo. Además, cada tema tiene algo propio que se mueve: las burbujas, los
+medidores, el brillo o la respiración de la marquesina.
+
 Otros efectos que un tema puede pedir:
 
+- `bars = { segments = 14 }`: un medidor de nivel a cada lado, en el lugar de los tubos. Se mueve más
+  mientras suena música.
+- `glint = { every_s = 5, sweep_ms = 1200 }`: cada tanto un brillo cruza la marquesina.
+- `breathe = { period_ms = 3200, depth = 35 }`: la luz de la marquesina baja y sube; `depth` es cuánto,
+  en porcentaje.
 - `scanlines = 0.22`: oscurece esa parte de una de cada dos líneas de 240, como un monitor viejo. No va en
   el panel del operador ni con `effects = "apagado"`; a 15 kHz y en un TV se deja en 0: ahí las hace el tubo.
 - `sign = "neon"`: el título de la marquesina tiene alrededor una luz del color `accent`.

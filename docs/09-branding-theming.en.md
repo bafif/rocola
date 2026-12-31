@@ -124,13 +124,12 @@ When drawing the pieces and choosing the colors it pays to think of the hardest 
 ## Effects
 
 `effects` in `/etc/rocola/rocola.toml` is `completo`, `suave` or `apagado` (also `full`, `soft`,
-`off`). If frames take more than 20 ms on average, the jukebox lowers it one step by itself and does
-not raise it again until it restarts.
+`off`). If the PC cannot draw in time, `completo` turns into `suave` by itself (fewer frames a
+second) and comes back once there is time to spare. Only `apagado` stops the animations.
 
-When a song starts, the marquee's lamps run for 4 seconds (2 with `suave`, never with `apagado`) and
-then stay lit; in the attraction mode they run all the time. While they run, the jukebox draws and
-sends to the screen only that row, one frame per step. On starting, the marquee lights up over a
-second (with `apagado`, already lit).
+The marquee's lamps run fast for 4 seconds when a song starts (2 with `suave`) and in the attraction
+mode. While something moves, the jukebox draws and sends to the screen only that. On starting, the
+marquee lights up over a second (with `apagado`, already lit).
 
 `glow = "plano"` draws the lamps as flat circles, without their pieces' blurred glow; Ámbar uses it
 on a TV and at 15 kHz. A variant can also change the pieces: Ámbar's `crt15` one uses those in
@@ -141,8 +140,17 @@ on a TV and at 15 kHz. A variant can also change the pieces: Ámbar's `crt15` on
 with `completo`, 8 with `suave`, and still with `apagado`. Those frames send to the screen only the
 tubes and the row of lamps.
 
+The lamps always run: fast when a song starts and in the attraction mode, and four times slower the
+rest of the time. On top of that, each theme has something of its own that moves: the bubbles, the
+meters, the glint or the breathing of the marquee.
+
 Other effects a theme can ask for:
 
+- `bars = { segments = 14 }`: a level meter at each side, where the tubes would be. It moves more
+  while music plays.
+- `glint = { every_s = 5, sweep_ms = 1200 }`: every so often a shine crosses the marquee.
+- `breathe = { period_ms = 3200, depth = 35 }`: the light of the marquee goes down and up; `depth` is
+  how much, as a percentage.
 - `scanlines = 0.22`: darkens every other line of 240 by that much, like an old monitor. Not on the operator
   panel nor with `effects = "apagado"`; at 15 kHz and on a TV it is left at 0: the tube makes them there.
 - `sign = "neon"`: the marquee's title has a light around it, in the `accent` color.
